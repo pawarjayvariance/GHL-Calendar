@@ -1,0 +1,156 @@
+import { useState } from 'react';
+import axios from 'axios';
+import type { BookingFormData, Slot, ViewState } from '../types';
+import { fetchConfigWithRetry } from '../utils/apiUtils';
+
+// Using relative paths to hit Vite proxy
+export function useBooking(selectedSlot: Slot | null, locationId: string, onSuccess: () => void) {
+  const [formData, setFormData] = useState<BookingFormData>({ name: '', email: '', phone: '' });
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [view, setView] = useState<ViewState>('calendar');
+
+  const goToForm = () => {
+    if (!selectedSlot) return;
+    setView('form');
+    setErrorMsg('');
+  };
+
+  const resetBooking = () => {
+    setView('calendar');
+    setFormData({ name: '', email: '', phone: '' });
+    setErrorMsg('');
+  };
+
+  const submitBooking = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedSlot) return;
+
+    setSubmitting(true);
+    setErrorMsg('');
+
+    try {
+      let startTimeUTC = selectedSlot.iso;
+      if (startTimeUTC.includes('.')) {
+        startTimeUTC = startTimeUTC.replace(/\.\d{3}Z$/, 'Z');
+      }
+      if (!startTimeUTC.endsWith('Z')) {
+        startTimeUTC = new Date(startTimeUTC).toISOString().replace(/\.\d{3}Z$/, 'Z');
+      }
+
+      // 1. Fetch Config from .NET API
+      const { ghlToken, targetCalendarIds } = await fetchConfigWithRetry(locationId);
+
+      // 2. Upsert Contact in GoHighLevel
+      const contactRes = await axios.post(
+        'https://services.leadconnectorhq.com/contacts/upsert',
+        {
+          locationId: locationId,
+          email: formData.email,
+          phone: formData.phone,
+          firstName: formData.name,
+          source: "Direct Booking Widget"
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${ghlToken}`,
+            Version: '2021-07-28',
+            'Content-Type': 'application/json'
+          }
+        }
+      );
+      
+      const contactId = contactRes.data?.contact?.id;
+      if (!contactId) throw new Error("Could not create/find contact in GHL");
+
+      // 3. Waterfall Calendar Booking
+      const startUTCISO = startTimeUTC;
+      const endUTCISO = new Date(new Date(startUTCISO).getTime() + 30 * 60 * 1000).toISOString();
+      const targetTimestamp = new Date(startUTCISO).getTime();
+      let booked = null;
+
+      for (const calId of targetCalendarIds) {
+        try {
+          const freeSlotsRes = await axios.get(
+            `https://services.leadconnectorhq.com/calendars/${calId}/free-slots`,
+            {
+              params: {
+                startDate: targetTimestamp,
+                endDate: targetTimestamp + 60 * 60 * 1000,
+                timezone: "UTC"
+              },
+              headers: {
+                Authorization: `Bearer ${ghlToken}`,
+                Version: '2021-07-28'
+              }
+            }
+          );
+
+          let isAvailable = false;
+          Object.values(freeSlotsRes.data || {}).forEach((d: any) => {
+            if (Array.isArray(d.slots)) {
+              d.slots.forEach((slot: string) => {
+                if (new Date(slot).getTime() === targetTimestamp) {
+                  isAvailable = true;
+                }
+              });
+            }
+          });
+
+          if (!isAvailable) continue; // Try next calendar
+
+          // 4. Book Appointment
+          const bookRes = await axios.post(
+            'https://services.leadconnectorhq.com/calendars/events/appointments',
+            {
+              calendarId: calId,
+              locationId: locationId,
+              contactId: contactId,
+              startTime: startUTCISO,
+              endTime: endUTCISO,
+              title: formData.name,
+              appointmentStatus: "confirmed"
+            },
+            {
+              headers: {
+                Authorization: `Bearer ${ghlToken}`,
+                Version: '2021-07-28',
+                'Content-Type': 'application/json'
+              }
+            }
+          );
+
+          booked = bookRes.data;
+          break; // Stop once booked
+        } catch (err) {
+          console.error(`Error booking on calendar ${calId}`, err);
+        }
+      }
+
+      if (!booked) {
+        throw new Error("This time slot is no longer available on any of our calendars.");
+      }
+
+      setView('success');
+      onSuccess();
+
+    } catch (error: any) {
+      console.error('Booking failed:', error);
+      setErrorMsg(error.response?.data?.error || error.message || 'Failed to complete booking. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return {
+    view,
+    setView,
+    formData,
+    setFormData,
+    submitting,
+    errorMsg,
+    goToForm,
+    resetBooking,
+    submitBooking
+  };
+}

@@ -1,0 +1,149 @@
+import { CalendarGrid } from './components/CalendarGrid';
+import { SlotList } from './components/SlotList';
+import { BookingForm } from './components/BookingForm';
+import { SuccessView } from './components/SuccessView';
+import { useSlots } from './hooks/useSlots';
+import { useBooking } from './hooks/useBooking';
+import { getTimezoneAbbr } from './utils/dateUtils';
+import { useState, useEffect } from 'react';
+// import { Sidebar } from './components/Sidebar';
+
+function App() {
+  const [locationId, setLocationId] = useState<string>('');
+
+  const [isInitialized, setIsInitialized] = useState(false);
+
+  useEffect(() => {
+    // Basic routing: extract locationId from pathname (e.g. /abc123LocationId)
+    const path = window.location.pathname.replace(/^\/+|\/+$/g, '');
+    if (path) {
+      setLocationId(path);
+    } else {
+      // Fallback to query param if not in path
+      const urlParams = new URLSearchParams(window.location.search);
+      const id = urlParams.get('locationId');
+      if (id) {
+        setLocationId(id);
+        // Clean up the URL automatically for the user!
+        window.history.replaceState({}, '', `/${id}`);
+      }
+    }
+    setIsInitialized(true);
+  }, []);
+
+  const slotsHook = useSlots(locationId);
+  const bookingHook = useBooking(slotsHook.selectedSlot, locationId, () => {
+    // Callback when booking succeeds (e.g. reload slots if we wanted to)
+  });
+
+  if (!isInitialized) return null;
+
+  if (!locationId) {
+    return (
+      <div className="bg-[#f9fafb] min-h-screen p-4 md:p-8 flex items-center justify-center font-sans">
+         <div className="bg-white p-8 rounded-[24px] shadow-2xl text-center max-w-md w-full">
+           <div className="text-4xl mb-4">⚠️</div>
+           <h2 className="text-xl font-bold text-gray-900 mb-2">Missing Location ID</h2>
+           <p className="text-gray-600 mb-6">Please provide a valid location ID in the URL to load the calendar.</p>
+           <div className="bg-gray-50 rounded-lg p-4 text-sm text-gray-500 break-all text-left border border-gray-100">
+             <span className="font-semibold text-gray-700 block mb-1">Example Format:</span>
+             {window.location.origin}/?locationId=abc123LocationId
+           </div>
+         </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="bg-[#f9fafb] min-h-screen p-4 md:p-8 font-sans flex items-center justify-center overflow-hidden">
+      <div className="w-full transition-all duration-700 ease-[cubic-bezier(0.4,0,0.2,1)] max-w-[780px]">
+        <div className="glass-panel bg-white sm:rounded-[24px] shadow-2xl overflow-hidden animate-fade-in relative z-10">
+          <div className="grid grid-cols-1 min-h-[500px]">
+            
+            
+            {/* <Sidebar
+              view={bookingHook.view}
+              setView={bookingHook.setView}
+              selectedSlot={slotsHook.selectedSlot}
+              selectedTimezone={slotsHook.selectedTimezone}
+            /> */}
+           
+
+            <div className="p-5 sm:p-6 lg:p-8 bg-white relative">
+              {bookingHook.view === 'calendar' && (
+                <div className="animate-fade-in duration-500 h-full flex flex-col">
+                  <h2 className="text-[28px] font-bold text-gray-900 mb-8 tracking-tight">Select a Date & Time</h2>
+                  <div className="flex flex-col lg:flex-row w-full flex-1 gap-8">
+                    <div className="transition-all duration-500 ease-in-out w-full lg:w-[55%]">
+                      <CalendarGrid
+                        currentMonth={slotsHook.currentMonth}
+                        currentYear={slotsHook.currentYear}
+                        selectedDate={slotsHook.selectedDate}
+                        blankDays={slotsHook.blankDays}
+                        daysInMonth={slotsHook.daysInMonth}
+                        changeMonth={slotsHook.changeMonth}
+                        selectDate={slotsHook.selectDate}
+                        isPastDate={slotsHook.isPastDate}
+                        isToday={slotsHook.isToday}
+                        selectedTimezone={slotsHook.selectedTimezone}
+                        onTimezoneChange={slotsHook.handleTimezoneChange}
+                        is24HourFormat={slotsHook.is24HourFormat}
+                      />
+                    </div>
+                    
+                    <div className="transition-all duration-500 ease-in-out overflow-hidden relative w-full lg:w-[45%] opacity-100 transform translate-x-0">
+                      <div className="h-[450px] lg:h-[480px] w-full">
+                        <SlotList
+                          selectedDate={slotsHook.selectedDate}
+                          loading={slotsHook.loading}
+                          slots={slotsHook.slots}
+                          selectedSlot={slotsHook.selectedSlot}
+                          selectSlot={slotsHook.setSelectedSlot}
+                          goToForm={bookingHook.goToForm}
+                          is24HourFormat={slotsHook.is24HourFormat}
+                          selectedTimezone={slotsHook.selectedTimezone}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {bookingHook.view === 'form' && (
+                <div className="h-full flex flex-col justify-center max-w-lg mx-auto w-full animate-slide-up">
+                  <BookingForm
+                    formData={bookingHook.formData}
+                    setFormData={bookingHook.setFormData}
+                    submitting={bookingHook.submitting}
+                    errorMsg={bookingHook.errorMsg}
+                    submitBooking={bookingHook.submitBooking}
+                  />
+                </div>
+              )}
+
+              {bookingHook.view === 'success' && (
+                <div className="animate-slide-up">
+                  <SuccessView
+                    selectedSlot={slotsHook.selectedSlot}
+                    timezoneAbbr={getTimezoneAbbr(slotsHook.selectedTimezone)}
+                    email={bookingHook.formData.email}
+                    resetBooking={() => {
+                      bookingHook.resetBooking();
+                      slotsHook.setSelectedSlot(null);
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+        
+        {/* Decorative background blobs */}
+        <div className="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-blue-100 blur-[100px] opacity-60 z-0 pointer-events-none"></div>
+        <div className="fixed bottom-[-10%] right-[-10%] w-[30%] h-[30%] rounded-full bg-blue-50 blur-[80px] opacity-60 z-0 pointer-events-none"></div>
+      </div>
+    </div>
+  );
+}
+
+export default App;
