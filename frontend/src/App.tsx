@@ -72,7 +72,7 @@ function App() {
           
           // Cleanup
           localStorage.removeItem('pending_ghl_slot');
-          const cleanUrl = window.location.pathname + "?locationId=" + locationId;
+          const cleanUrl = `/${locationId}`;
           window.history.replaceState({}, '', cleanUrl);
         } catch (e) {
           console.error("Failed to parse stored slot", e);

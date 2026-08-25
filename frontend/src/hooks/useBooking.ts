@@ -67,6 +67,17 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
       // 1. Fetch Config from .NET API
       const { ghlToken, targetCalendarIds } = await fetchConfigWithRetry(locationId);
 
+      // Split finalName into first and last name to prevent "Michael Brown Brown" issue
+      let fName = finalName;
+      let lName = "";
+      if (finalName) {
+        const nameParts = finalName.trim().split(/\s+/);
+        if (nameParts.length > 1) {
+          fName = nameParts[0];
+          lName = nameParts.slice(1).join(" ");
+        }
+      }
+
       // 2. Upsert Contact in GoHighLevel
       const contactRes = await axios.post(
         'https://services.leadconnectorhq.com/contacts/upsert',
@@ -74,7 +85,8 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
           locationId: locationId,
           email: finalEmail,
           phone: finalPhone,
-          firstName: finalName,
+          firstName: fName,
+          ...(lName && { lastName: lName }),
           source: "Direct Booking Widget"
         },
         {

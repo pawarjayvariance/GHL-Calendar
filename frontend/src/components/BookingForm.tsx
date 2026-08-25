@@ -22,8 +22,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
   submitBooking
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [debugMsg, setDebugMsg] = useState<string>('Waiting for messages...');
-  const [msgCount, setMsgCount] = useState(0);
+  const [iframeLoaded, setIframeLoaded] = useState(false);
 
   useEffect(() => {
     // Inject the GHL form embed script if it hasn't been injected yet
@@ -37,9 +36,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
 
     // Listen for messages from the iframe
     const handleMessage = (e: MessageEvent) => {
-      setMsgCount(prev => prev + 1);
       try {
-        let rawData = e.data;
         let msgData = e.data;
         
         if (typeof msgData === 'string') {
@@ -47,9 +44,6 @@ export const BookingForm: React.FC<BookingFormProps> = ({
         }
         
         console.log('📬 [Iframe Message Received]:', msgData);
-        
-        // DEBUG: explicitly update screen with whatever we got
-        setDebugMsg(prev => `[#${msgCount + 1}] Received from ${e.origin}: ${typeof rawData === 'object' ? JSON.stringify(rawData).substring(0, 100) : rawData}`);
 
         const isGhlMessage = typeof msgData === 'object' && msgData !== null;
         
@@ -100,14 +94,6 @@ export const BookingForm: React.FC<BookingFormProps> = ({
 
   return (
     <div className="animate-in fade-in slide-in-from-right-8 duration-300 w-full h-full relative min-h-[676px]" ref={containerRef}>
-      
-      {/* DEBUGGER UI */}
-      {debugMsg && (
-        <div className="absolute top-0 left-0 z-50 bg-black/80 text-green-400 text-xs p-2 max-w-full overflow-hidden break-all rounded-md m-2">
-          DEBUG: {debugMsg}
-        </div>
-      )}
-
       {submitting && (
         <div className="absolute inset-0 z-50 bg-white/80 flex flex-col items-center justify-center rounded-xl backdrop-blur-sm">
            <Loader2 className="animate-spin h-10 w-10 text-blue-600 mb-4" />
@@ -121,7 +107,15 @@ export const BookingForm: React.FC<BookingFormProps> = ({
         </div>
       )}
 
+      {!iframeLoaded && (
+        <div className="absolute inset-0 z-40 bg-white flex flex-col items-center justify-center rounded-xl">
+           <Loader2 className="animate-spin h-10 w-10 text-blue-300 mb-4" />
+           <p className="text-gray-500 font-medium animate-pulse">Loading form...</p>
+        </div>
+      )}
+
       <iframe
+        onLoad={() => setIframeLoaded(true)}
         src={`https://api.leadconnectorhq.com/widget/form/${formId}?appointment_date=${selectedSlot ? encodeURIComponent(selectedSlot.iso) : ''}`}
         style={{ width: '100%', height: '100%', border: 'none', borderRadius: '8px', minHeight: '676px' }}
         id={`inline-${formId}`}
