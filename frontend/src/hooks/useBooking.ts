@@ -9,21 +9,32 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [view, setView] = useState<ViewState>('calendar');
-  const [formId, setFormId] = useState<string>('awezJkGlXj0SURh4nbCx'); // Default fallback
+  const [formId, setFormId] = useState<string>(''); // No default for production
 
   const goToForm = async () => {
     if (!selectedSlot) return;
-    setView('form');
+    
     setErrorMsg('');
     
     try {
       const config = await fetchConfigWithRetry(locationId);
       if (config.formId || config.ghlFormId) {
         setFormId(config.formId || config.ghlFormId);
+      } else { //remove this in production
+        console.warn('No formId returned from backend for this location!');
+        // TODO: COMMENT THIS OUT FOR PRODUCTION! 
+        // This is just a fallback for local testing.
+        setFormId('awezJkGlXj0SURh4nbCx');
       }
     } catch (e) {
-      console.warn('Failed to fetch formId from config, using default.');
+      console.warn('Failed to fetch formId from config.');
+      // TODO: COMMENT THIS OUT FOR PRODUCTION! 
+      // This is just a fallback for local testing.
+      setFormId('awezJkGlXj0SURh4nbCx'); //remove this in production
     }
+
+    // Now that we have the dynamic formId, show the form
+    setView('form');
   };
 
   const resetBooking = () => {

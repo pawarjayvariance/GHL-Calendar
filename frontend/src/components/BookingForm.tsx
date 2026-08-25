@@ -92,6 +92,18 @@ export const BookingForm: React.FC<BookingFormProps> = ({
     return () => window.removeEventListener('message', handleMessage);
   }, [submitBooking]);
 
+  if (!formId) {
+    return (
+      <div className="flex flex-col items-center justify-center h-full min-h-[400px] text-center p-8 bg-white rounded-xl">
+        <div className="text-4xl mb-4">⚠️</div>
+        <h3 className="text-xl font-bold text-gray-900 mb-2">Form Configuration Missing</h3>
+        <p className="text-gray-500 max-w-sm">
+          No Booking Form ID was provided for this location. Please ensure the Form ID is configured in the backend.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="animate-in fade-in slide-in-from-right-8 duration-300 w-full h-full relative min-h-[676px]" ref={containerRef}>
       {submitting && (
