@@ -105,7 +105,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
     };
   }, [submitBooking]);
 
-  if (!formId) {
+  if (!formId && !submitting) {
     return (
       <div className="flex flex-col items-center justify-center h-full min-h-[400px] text-center p-8 bg-white rounded-xl">
         <div className="text-4xl mb-4">⚠️</div>
@@ -132,30 +132,32 @@ export const BookingForm: React.FC<BookingFormProps> = ({
         </div>
       )}
 
-      {!iframeLoaded && (
+      {!iframeLoaded && !submitting && formId && (
         <div className="absolute inset-0 z-40 bg-white flex flex-col items-center justify-center rounded-xl">
            <Loader2 className="animate-spin h-10 w-10 text-blue-300 mb-4" />
            <p className="text-gray-500 font-medium animate-pulse">Loading form...</p>
         </div>
       )}
 
-      <iframe
-        src={`https://api.leadconnectorhq.com/widget/form/${formId}?appointment_date=${selectedSlot ? encodeURIComponent(selectedSlot.iso) : ''}`}
-        style={{ width: '100%', height: '100%', border: 'none', borderRadius: '8px', minHeight: '676px' }}
-        id={`inline-${formId}`}
-        data-layout="{'id':'INLINE'}"
-        data-trigger-type="alwaysShow"
-        data-trigger-value=""
-        data-activation-type="alwaysActivated"
-        data-activation-value=""
-        data-deactivation-type="neverDeactivate"
-        data-deactivation-value=""
-        data-form-name="Form 2"
-        data-height="676"
-        data-layout-iframe-id={`inline-${formId}`}
-        data-form-id={formId}
-        title="Form 2"
-      />
+      {formId && (
+        <iframe
+          src={`https://api.leadconnectorhq.com/widget/form/${formId}?appointment_date=${selectedSlot ? encodeURIComponent(selectedSlot.iso) : ''}`}
+          style={{ width: '100%', height: '100%', border: 'none', borderRadius: '8px', minHeight: '676px' }}
+          id={`inline-${formId}`}
+          data-layout="{'id':'INLINE'}"
+          data-trigger-type="alwaysShow"
+          data-trigger-value=""
+          data-activation-type="alwaysActivated"
+          data-activation-value=""
+          data-deactivation-type="neverDeactivate"
+          data-deactivation-value=""
+          data-form-name="Form 2"
+          data-height="676"
+          data-layout-iframe-id={`inline-${formId}`}
+          data-form-id={formId}
+          title="Form 2"
+        />
+      )}
     </div>
   );
 };
