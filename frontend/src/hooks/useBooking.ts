@@ -9,11 +9,21 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [view, setView] = useState<ViewState>('calendar');
+  const [formId, setFormId] = useState<string>('awezJkGlXj0SURh4nbCx'); // Default fallback
 
-  const goToForm = () => {
+  const goToForm = async () => {
     if (!selectedSlot) return;
     setView('form');
     setErrorMsg('');
+    
+    try {
+      const config = await fetchConfigWithRetry(locationId);
+      if (config.formId || config.ghlFormId) {
+        setFormId(config.formId || config.ghlFormId);
+      }
+    } catch (e) {
+      console.warn('Failed to fetch formId from config, using default.');
+    }
   };
 
   const resetBooking = () => {
@@ -22,15 +32,31 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
     setErrorMsg('');
   };
 
-  const submitBooking = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedSlot) return;
+  const submitBooking = async (
+    e?: React.FormEvent,
+    overrideData?: { name: string; email: string; phone: string },
+    overrideSlot?: Slot | null
+  ) => {
+    if (e && e.preventDefault) {
+      e.preventDefault();
+    }
+    
+    const activeSlot = overrideSlot || selectedSlot;
+    if (!activeSlot) return;
 
     setSubmitting(true);
     setErrorMsg('');
 
+    const finalName = overrideData?.name || formData.name;
+    const finalEmail = overrideData?.email || formData.email;
+    const finalPhone = overrideData?.phone || formData.phone;
+
+    if (overrideData) {
+      setFormData({ name: finalName, email: finalEmail, phone: finalPhone });
+    }
+
     try {
-      let startTimeUTC = selectedSlot.iso;
+      let startTimeUTC = activeSlot.iso;
       if (startTimeUTC.includes('.')) {
         startTimeUTC = startTimeUTC.replace(/\.\d{3}Z$/, 'Z');
       }
@@ -46,9 +72,9 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
         'https://services.leadconnectorhq.com/contacts/upsert',
         {
           locationId: locationId,
-          email: formData.email,
-          phone: formData.phone,
-          firstName: formData.name,
+          email: finalEmail,
+          phone: finalPhone,
+          firstName: finalName,
           source: "Direct Booking Widget"
         },
         {
@@ -151,6 +177,7 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
     errorMsg,
     goToForm,
     resetBooking,
-    submitBooking
+    submitBooking,
+    formId
   };
 }

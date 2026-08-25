@@ -16,6 +16,13 @@ export function useSlots(locationId: string) {
   const [loading, setLoading] = useState(false);
   const [is24HourFormat, setIs24HourFormat] = useState(false);
 
+  // Save selected slot to localStorage for redirect hack
+  useEffect(() => {
+    if (selectedSlot) {
+      localStorage.setItem('pending_ghl_slot', JSON.stringify(selectedSlot));
+    }
+  }, [selectedSlot]);
+
   // IP-based timezone detection on mount
   useEffect(() => {
     let isMounted = true;

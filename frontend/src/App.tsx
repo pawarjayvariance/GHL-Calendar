@@ -16,17 +16,30 @@ function App() {
   useEffect(() => {
     // Basic routing: extract locationId from pathname (e.g. /abc123LocationId)
     const path = window.location.pathname.replace(/^\/+|\/+$/g, '');
-    if (path) {
-      setLocationId(path);
-    } else {
+    let foundId = path;
+    if (!foundId) {
       // Fallback to query param if not in path
       const urlParams = new URLSearchParams(window.location.search);
-      const id = urlParams.get('locationId');
-      if (id) {
-        setLocationId(id);
-        // Clean up the URL automatically for the user!
-        window.history.replaceState({}, '', `/${id}`);
+      foundId = urlParams.get('locationId') || '';
+      
+      // If we are returning from a redirect and don't have an ID, check local storage
+      if (!foundId && urlParams.get('booking_completed') === 'true') {
+         foundId = localStorage.getItem('ghl_location_id') || '';
       }
+
+      if (foundId) {
+        setLocationId(foundId);
+        // Save it for the redirect hack
+        localStorage.setItem('ghl_location_id', foundId);
+        
+        // Clean up the URL automatically for the user if not a redirect!
+        if (!urlParams.get('booking_completed')) {
+          window.history.replaceState({}, '', `/${foundId}`);
+        }
+      }
+    } else {
+       setLocationId(foundId);
+       localStorage.setItem('ghl_location_id', foundId);
     }
     setIsInitialized(true);
   }, []);
@@ -35,6 +48,38 @@ function App() {
   const bookingHook = useBooking(slotsHook.selectedSlot, locationId, () => {
     // Callback when booking succeeds (e.g. reload slots if we wanted to)
   });
+
+  useEffect(() => {
+    // Handle the frontend redirect hack from GHL
+    // Wait until locationId is fully loaded into state before trying to book!
+    if (!locationId) return;
+
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('booking_completed') === 'true') {
+      const email = urlParams.get('email') || '';
+      const name = urlParams.get('name') || 'Guest';
+      const phone = urlParams.get('phone') || '';
+      
+      const storedSlotStr = localStorage.getItem('pending_ghl_slot');
+      if (storedSlotStr && email) {
+        try {
+          const slot = JSON.parse(storedSlotStr);
+          slotsHook.setSelectedSlot(slot);
+          bookingHook.setView('form'); // Force UI to show loading screen
+          
+          // Execute the booking immediately with the injected data
+          bookingHook.submitBooking(undefined, { name, email, phone }, slot);
+          
+          // Cleanup
+          localStorage.removeItem('pending_ghl_slot');
+          const cleanUrl = window.location.pathname + "?locationId=" + locationId;
+          window.history.replaceState({}, '', cleanUrl);
+        } catch (e) {
+          console.error("Failed to parse stored slot", e);
+        }
+      }
+    }
+  }, [locationId]); // Run when location is set
 
   if (!isInitialized) return null;
 
@@ -112,6 +157,8 @@ function App() {
               {bookingHook.view === 'form' && (
                 <div className="h-full flex flex-col justify-center max-w-lg mx-auto w-full animate-slide-up">
                   <BookingForm
+                    selectedSlot={slotsHook.selectedSlot}
+                    formId={bookingHook.formId}
                     formData={bookingHook.formData}
                     setFormData={bookingHook.setFormData}
                     submitting={bookingHook.submitting}
