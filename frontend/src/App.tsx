@@ -192,3 +192,5 @@ function App() {
 }
 
 export default App;
+
+// http://localhost:5173/?booking_completed=true&email={{contact.email}}&name={{contact.name}}&phone={{contact.phone}}
