@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import type { BookingFormData, Slot } from '../types';
+import type { Slot } from '../types';
 
 interface BookingFormProps {
   selectedSlot: Slot | null;
   formId: string;
-  formData: BookingFormData;
-  setFormData: (data: BookingFormData) => void;
   submitting: boolean;
   errorMsg: string;
   submitBooking: (e?: React.FormEvent, overrideData?: { name: string; email: string; phone: string }) => void;
@@ -15,8 +13,6 @@ interface BookingFormProps {
 export const BookingForm: React.FC<BookingFormProps> = ({
   selectedSlot,
   formId,
-  formData,
-  setFormData,
   submitting,
   errorMsg,
   submitBooking

@@ -159,8 +159,6 @@ function App() {
                   <BookingForm
                     selectedSlot={slotsHook.selectedSlot}
                     formId={bookingHook.formId}
-                    formData={bookingHook.formData}
-                    setFormData={bookingHook.setFormData}
                     submitting={bookingHook.submitting}
                     errorMsg={bookingHook.errorMsg}
                     submitBooking={bookingHook.submitBooking}
