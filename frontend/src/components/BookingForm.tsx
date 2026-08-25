@@ -40,6 +40,10 @@ export const BookingForm: React.FC<BookingFormProps> = ({
         let msgData = e.data;
         
         if (typeof msgData === 'string') {
+           // Wait strictly for the iFrameSizer height calculation, which happens AFTER the form renders
+           if (msgData.includes('[iFrameSizer]') && msgData.includes(':size')) {
+             setIframeLoaded(true);
+           }
            try { msgData = JSON.parse(msgData); } catch {}
         }
         
@@ -89,7 +93,16 @@ export const BookingForm: React.FC<BookingFormProps> = ({
     };
 
     window.addEventListener('message', handleMessage);
-    return () => window.removeEventListener('message', handleMessage);
+    
+    // Fallback: If for some reason GHL doesn't send the size message, hide the loader after 8 seconds anyway
+    const fallbackTimer = setTimeout(() => {
+      setIframeLoaded(true);
+    }, 8000);
+
+    return () => {
+      window.removeEventListener('message', handleMessage);
+      clearTimeout(fallbackTimer);
+    };
   }, [submitBooking]);
 
   if (!formId) {
@@ -127,7 +140,6 @@ export const BookingForm: React.FC<BookingFormProps> = ({
       )}
 
       <iframe
-        onLoad={() => setIframeLoaded(true)}
         src={`https://api.leadconnectorhq.com/widget/form/${formId}?appointment_date=${selectedSlot ? encodeURIComponent(selectedSlot.iso) : ''}`}
         style={{ width: '100%', height: '100%', border: 'none', borderRadius: '8px', minHeight: '676px' }}
         id={`inline-${formId}`}
