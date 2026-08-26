@@ -100,7 +100,7 @@ function App() {
            <p className="text-gray-600 mb-4">It looks like this booking link is incomplete. Please use the link provided by your clinic to schedule an appointment.</p>
            <div className="bg-gray-50 rounded-lg p-4 text-sm text-gray-500 break-all text-left border border-gray-100">
              <span className="font-semibold text-gray-700 block mb-1">Example Format:</span>
-             {window.location.origin}/abc123LocationId
+             {window.location.origin}/{"{LocationId}"}
            </div>
          </div>
       </div>
