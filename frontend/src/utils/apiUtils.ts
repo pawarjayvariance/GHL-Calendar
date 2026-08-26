@@ -1,5 +1,6 @@
 import axios from 'axios';
-
+// Fetches the location configuration (like GHL Token and target calendars).
+// Implements a retry mechanism: if the initial fetch fails, it attempts to get a refresh token first.
 export const fetchConfigWithRetry = async (locationId: string) => {
   try {
     const response = await axios.get(`https://dentalapi.varianceinfotech.com/api/GhlAuth/locationconfig?locationId=${locationId}`);

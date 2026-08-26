@@ -23,6 +23,8 @@ export const BookingForm: React.FC<BookingFormProps> = ({
   const [iframeLoaded, setIframeLoaded] = useState(false);
 
   useEffect(() => {
+    // Dynamically inject the GoHighLevel widget script if it's not already on the page.
+    // This script is required to render the GHL forms inside an iframe.
     const existingScript = document.querySelector('script[src="https://link.msgsndr.com/js/form_embed.js"]');
     if (!existingScript) {
       const script = document.createElement('script');
@@ -31,6 +33,8 @@ export const BookingForm: React.FC<BookingFormProps> = ({
       document.body.appendChild(script);
     }
 
+    // Listen for cross-origin messages from the embedded GHL iframe.
+    // This allows us to know when the form has fully loaded or when a user successfully submits it.
     const handleMessage = (e: MessageEvent) => {
       try {
         let msgData = e.data;
@@ -59,6 +63,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
           if (isSubmitEvent) {
             console.log('✅ [Form Submission Detected]:', msgData);
             
+            // Extract the user details from the form payload payload to use in the custom booking flow.
             const formData = msgData.formData || msgData.data || msgData || {};
             
             let email = formData.email || formData.email_address || formData['contact.email'] || '';

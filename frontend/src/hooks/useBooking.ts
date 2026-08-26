@@ -10,6 +10,8 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
   const [view, setView] = useState<ViewState>('calendar');
   const [formId, setFormId] = useState<string>(''); // No default for production
 
+  // Transitions the view from calendar to the booking form.
+  // Fetches the dynamically configured form ID from the backend.
   const goToForm = async () => {
     if (!selectedSlot) return;
     
@@ -36,6 +38,8 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
     setErrorMsg('');
   };
 
+  // Submits the final booking to GoHighLevel API.
+  // Can be called via form submission event or directly with override data.
   const submitBooking = async (
     e?: React.FormEvent,
     overrideData?: { name: string; email: string; phone: string },
@@ -78,6 +82,8 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
         }
       }
 
+      // Step 1: Upsert Contact
+      // We must create or update the contact in GoHighLevel first before booking an appointment.
       const contactRes = await axios.post(
         'https://services.leadconnectorhq.com/contacts/upsert',
         {
@@ -108,6 +114,9 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
       const targetTimestamp = new Date(startUTCISO).getTime();
       let booked = null;
 
+      // Step 2: Find a calendar that still has this slot available.
+      // Since multiple calendars may offer the same time, we need to check which one is truly free
+      // right before booking to avoid double-booking.
       for (const calId of targetCalendarIds) {
         try {
           const freeSlotsRes = await axios.get(
@@ -138,6 +147,7 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
 
           if (!isAvailable) continue; // Try next calendar
 
+          // Step 3: Book the appointment on the first available calendar.
           const bookRes = await axios.post(
             'https://services.leadconnectorhq.com/calendars/events/appointments',
             {
@@ -181,6 +191,7 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
         data: error.response?.data
       });
       
+      // Step 4: Map technical API errors to user-friendly messages.
       if (error.response?.status === 401 || error.response?.status === 403) {
         setErrorMsg('Something went wrong on our end. Please try again later or contact the clinic directly.');
       } else if (!error.response && error.message === 'Network Error') {

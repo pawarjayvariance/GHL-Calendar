@@ -62,10 +62,12 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
       </div>
 
       <div className="grid grid-cols-7 gap-y-3 gap-x-1 mb-8">
+        {/* Render empty slots for the days before the 1st of the month */}
         {blankDays.map((_, i) => (
           <div key={`blank-${i}`} className="calendar-day"></div>
         ))}
         {daysInMonth.map((day) => {
+          // Determine the state of each day to apply the correct styling
           const past = isPastDate(day);
           const selected = selectedDate?.day === day && selectedDate?.month === currentMonth && selectedDate?.year === currentYear;
           const today = isToday(day);

@@ -22,6 +22,8 @@ export function useSlots(locationId: string) {
     }
   }, [selectedSlot]);
 
+  // Attempt to detect the user's timezone based on their IP address on initial load.
+  // Falls back to system timezone if the request fails.
   useEffect(() => {
     let isMounted = true;
     const fetchIpTimezone = async () => {
@@ -40,6 +42,7 @@ export function useSlots(locationId: string) {
     return () => { isMounted = false; };
   }, []);
 
+  // Calculate empty padding days for the calendar grid based on the first day of the month.
   let firstDay = new Date(currentYear, currentMonth, 1).getDay();
   // Convert JS Sunday-start to UI Monday-start (0 = Sunday, 1 = Monday, etc.)
   firstDay = firstDay === 0 ? 6 : firstDay - 1;
@@ -81,6 +84,7 @@ export function useSlots(locationId: string) {
     );
   };
 
+  // Fetches available slots for a specific date across all configured calendars.
   const fetchSlots = useCallback(async (targetDay: number, targetMonth: number, targetYear: number, timezone: string) => {
     setLoading(true);
     setSlots([]);
@@ -91,6 +95,8 @@ export function useSlots(locationId: string) {
       const today = new Date();
       const isTargetToday = targetDay === today.getDate() && targetMonth === today.getMonth() && targetYear === today.getFullYear();
 
+      // If searching for slots today, restrict the start time to the current hour/minute
+      // so users cannot book slots that have already passed earlier in the day.
       let startHour = 6, startMin = 0, startSec = 0;
       if (isTargetToday) {
         const nowInTZ = new Date(now.toLocaleString('en-US', { timeZone: timezone }));
@@ -116,6 +122,8 @@ export function useSlots(locationId: string) {
 
       const slotMap: Record<string, { count: number; calendarIds: string[] }> = {};
       
+      // Fetch available slots from all configured calendars concurrently.
+      // This merges availability from multiple staff members or resources into a single view.
       await Promise.all(
         targetCalendarIds.map(async (calId: string) => {
           try {
@@ -151,6 +159,8 @@ export function useSlots(locationId: string) {
         })
       );
 
+      // Format, filter, and sort the aggregated slots.
+      // Removes any slots that are in the past relative to the exact current time.
       const formattedSlots = Object.entries(slotMap)
         .map(([iso, meta]: [string, any]) => {
           if (new Date(iso) <= now) return null;

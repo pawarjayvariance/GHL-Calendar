@@ -12,21 +12,27 @@ function App() {
 
   const [isInitialized, setIsInitialized] = useState(false);
 
+  // Initialize the location ID from either the URL path, URL parameters, or local storage.
+  // This allows the app to know which clinic/location the user is booking for.
   useEffect(() => {
+    // Check if location ID is part of the path (e.g. /my-location-id)
     const path = window.location.pathname.replace(/^\/+|\/+$/g, '');
     let foundId = path;
     if (!foundId) {
+      // Fallback to query parameter (e.g. ?locationId=my-location-id)
       const urlParams = new URLSearchParams(window.location.search);
       foundId = urlParams.get('locationId') || '';
       
+      // If returning from a completed booking redirect, check local storage
       if (!foundId && urlParams.get('booking_completed') === 'true') {
          foundId = localStorage.getItem('ghl_location_id') || '';
       }
 
       if (foundId) {
         setLocationId(foundId);
-        localStorage.setItem('ghl_location_id', foundId);
+        localStorage.setItem('ghl_location_id', foundId); // Persist for future visits
         
+        // Clean up the URL to hide query parameters for a cleaner look
         if (!urlParams.get('booking_completed')) {
           window.history.replaceState({}, '', `/${foundId}`);
         }
@@ -42,19 +48,24 @@ function App() {
   const bookingHook = useBooking(slotsHook.selectedSlot, locationId, () => {
   });
 
+  // Handle redirect from the GoHighLevel form submission.
+  // The form redirects back here with 'booking_completed=true' and contact info in the URL.
   useEffect(() => {
     if (!locationId) return;
 
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('booking_completed') === 'true') {
 
+      // Clean the URL to hide the sensitive query parameters
       const cleanUrl = `/${locationId}`;
       window.history.replaceState({}, '', cleanUrl);
 
+      // Extract details passed back from the form
       const email = urlParams.get('email') || '';
       const name = urlParams.get('name') || 'Guest';
       const phone = urlParams.get('phone') || '';
       
+      // Retrieve the slot the user originally selected before filling the form
       const storedSlotStr = localStorage.getItem('pending_ghl_slot');
 
       if (!storedSlotStr) {
@@ -73,12 +84,14 @@ function App() {
       }
 
       try {
+        // Parse the stored slot and trigger the final backend booking API call
         const slot = JSON.parse(storedSlotStr);
         slotsHook.setSelectedSlot(slot);
         bookingHook.setView('form'); // Force UI to show loading screen
           
         bookingHook.submitBooking(undefined, { name, email, phone }, slot);
           
+        // Clean up stored slot
         localStorage.removeItem('pending_ghl_slot');
       } catch (e) {
         console.error('[Redirect Error] Failed to parse stored slot:', e);
@@ -114,6 +127,7 @@ function App() {
           <div className="grid grid-cols-1 min-h-[500px]">
 
             <div className="p-5 sm:p-6 lg:p-8 bg-white relative">
+              {/* View 1: Calendar and Time Slot Selection */}
               {bookingHook.view === 'calendar' && (
                 <div className="animate-fade-in duration-500 h-full flex flex-col">
                   <h2 className="text-[28px] font-bold text-gray-900 mb-8 tracking-tight">Select a Date & Time</h2>
@@ -154,6 +168,7 @@ function App() {
                 </div>
               )}
 
+              {/* View 2: Booking Form (Iframe) */}
               {bookingHook.view === 'form' && (
                 <div className="h-full flex flex-col justify-center max-w-lg mx-auto w-full animate-slide-up">
                   <BookingForm
@@ -170,6 +185,7 @@ function App() {
                 </div>
               )}
 
+              {/* View 3: Success Confirmation Screen */}
               {bookingHook.view === 'success' && (
                 <div className="animate-slide-up">
                   <SuccessView
