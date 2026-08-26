@@ -127,15 +127,6 @@ function App() {
       <div className="w-full transition-all duration-700 ease-[cubic-bezier(0.4,0,0.2,1)] max-w-[780px]">
         <div className="glass-panel bg-white sm:rounded-[24px] shadow-2xl overflow-hidden animate-fade-in relative z-10">
           <div className="grid grid-cols-1 min-h-[500px]">
-            
-            
-            {/* <Sidebar
-              view={bookingHook.view}
-              setView={bookingHook.setView}
-              selectedSlot={slotsHook.selectedSlot}
-              selectedTimezone={slotsHook.selectedTimezone}
-            /> */}
-           
 
             <div className="p-5 sm:p-6 lg:p-8 bg-white relative">
               {bookingHook.view === 'calendar' && (
@@ -199,7 +190,7 @@ function App() {
                   <SuccessView
                     selectedSlot={slotsHook.selectedSlot}
                     timezoneAbbr={getTimezoneAbbr(slotsHook.selectedTimezone)}
-                    email={bookingHook.formData.email}
+                    email={bookingHook.bookedEmail}
                     resetBooking={() => {
                       bookingHook.resetBooking();
                       slotsHook.setSelectedSlot(null);
@@ -221,4 +212,4 @@ function App() {
 
 export default App;
 
-// http://localhost:5173/?booking_completed=true&email={{contact.email}}&name={{contact.name}}&phone={{contact.phone}}
+

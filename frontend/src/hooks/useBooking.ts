@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import axios from 'axios';
-import type { BookingFormData, Slot, ViewState } from '../types';
+import type { Slot, ViewState } from '../types';
 import { fetchConfigWithRetry } from '../utils/apiUtils';
 
 // Using relative paths to hit Vite proxy
 export function useBooking(selectedSlot: Slot | null, locationId: string, onSuccess: () => void) {
-  const [formData, setFormData] = useState<BookingFormData>({ name: '', email: '', phone: '' });
   const [submitting, setSubmitting] = useState(false);
+  const [bookedEmail, setBookedEmail] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [view, setView] = useState<ViewState>('calendar');
   const [formId, setFormId] = useState<string>(''); // No default for production
@@ -39,7 +39,6 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
 
   const resetBooking = () => {
     setView('calendar');
-    setFormData({ name: '', email: '', phone: '' });
     setErrorMsg('');
   };
 
@@ -58,13 +57,11 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
     setSubmitting(true);
     setErrorMsg('');
 
-    const finalName = overrideData?.name || formData.name;
-    const finalEmail = overrideData?.email || formData.email;
-    const finalPhone = overrideData?.phone || formData.phone;
-
-    if (overrideData) {
-      setFormData({ name: finalName, email: finalEmail, phone: finalPhone });
-    }
+    const finalName = overrideData?.name || '';
+    const finalEmail = overrideData?.email || '';
+    const finalPhone = overrideData?.phone || '';
+    
+    setBookedEmail(finalEmail);
 
     try {
       let startTimeUTC = activeSlot.iso;
@@ -160,7 +157,7 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
               contactId: contactId,
               startTime: startUTCISO,
               endTime: endUTCISO,
-              title: formData.name,
+              title: finalName || "Direct Booking",
               appointmentStatus: "confirmed"
             },
             {
@@ -211,14 +208,13 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
   return {
     view,
     setView,
-    formData,
-    setFormData,
     submitting,
     errorMsg,
     setErrorMsg,
     goToForm,
     resetBooking,
     submitBooking,
-    formId
+    formId,
+    bookedEmail
   };
 }
