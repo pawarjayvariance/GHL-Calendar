@@ -8,6 +8,7 @@ interface BookingFormProps {
   submitting: boolean;
   errorMsg: string;
   submitBooking: (e?: React.FormEvent, overrideData?: { name: string; email: string; phone: string }) => void;
+  onGoBack: () => void;
 }
 
 export const BookingForm: React.FC<BookingFormProps> = ({
@@ -15,7 +16,8 @@ export const BookingForm: React.FC<BookingFormProps> = ({
   formId,
   submitting,
   errorMsg,
-  submitBooking
+  submitBooking,
+  onGoBack
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [iframeLoaded, setIframeLoaded] = useState(false);
@@ -105,9 +107,9 @@ export const BookingForm: React.FC<BookingFormProps> = ({
     return (
       <div className="flex flex-col items-center justify-center h-full min-h-[400px] text-center p-8 bg-white rounded-xl">
         <div className="text-4xl mb-4">⚠️</div>
-        <h3 className="text-xl font-bold text-gray-900 mb-2">Form Configuration Missing</h3>
+        <h3 className="text-xl font-bold text-gray-900 mb-2">Unable to Load Booking Form</h3>
         <p className="text-gray-500 max-w-sm">
-          No Booking Form ID was provided for this location. Please ensure the Form ID is configured in the backend.
+          We're having trouble loading the booking form right now. Please try again later or contact the clinic directly.
         </p>
       </div>
     );
@@ -122,9 +124,19 @@ export const BookingForm: React.FC<BookingFormProps> = ({
         </div>
       )}
 
-      {errorMsg && (
-        <div className="mb-4 p-4 bg-red-50 rounded-lg border border-red-100 animate-in shake duration-300">
-          <p className="text-red-600 text-sm text-center font-medium">{errorMsg}</p>
+      {errorMsg && !submitting && (
+        <div className="absolute inset-0 z-50 bg-white flex flex-col items-center justify-center rounded-xl p-8 text-center">
+          <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mb-4">
+            <span className="text-2xl">😔</span>
+          </div>
+          <h3 className="text-lg font-bold text-gray-900 mb-2">We Couldn't Complete Your Booking</h3>
+          <p className="text-gray-500 text-sm max-w-sm mb-6">{errorMsg}</p>
+          <button
+            onClick={onGoBack}
+            className="px-6 py-3 bg-blue-600 text-white font-semibold rounded-xl hover:bg-blue-700 transition-colors shadow-md"
+          >
+            ← Go Back to Calendar
+          </button>
         </div>
       )}
 

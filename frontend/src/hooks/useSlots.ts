@@ -14,6 +14,7 @@ export function useSlots(locationId: string) {
   const [selectedTimezone, setSelectedTimezone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [loading, setLoading] = useState(false);
+  const [slotError, setSlotError] = useState('');
   const [is24HourFormat, setIs24HourFormat] = useState(false);
 
   // Save selected slot to localStorage for redirect hack
@@ -86,6 +87,7 @@ export function useSlots(locationId: string) {
   const fetchSlots = useCallback(async (targetDay: number, targetMonth: number, targetYear: number, timezone: string) => {
     setLoading(true);
     setSlots([]);
+    setSlotError('');
 
     try {
       const now = new Date();
@@ -170,8 +172,24 @@ export function useSlots(locationId: string) {
         
       setSlots(formattedSlots);
       
-    } catch (error) {
-      console.error('Error fetching slots:', error);
+    } catch (error: any) {
+      console.error('[Slot Fetch Error]', {
+        locationId,
+        status: error.response?.status,
+        message: error.message,
+        data: error.response?.data
+      });
+      
+      // User-friendly messages (technical details are logged above for developers)
+      if (!error.response || error.message === 'Network Error') {
+        setSlotError('We\'re having trouble connecting right now. Please check your internet and try again.');
+      } else if (error.response?.status === 404) {
+        setSlotError('We\'re unable to load available appointments right now. Please try again shortly or contact the clinic directly.');
+      } else if (error.response?.status === 401 || error.response?.status === 403) {
+        setSlotError('Something went wrong on our end. Please try again later or contact the clinic directly.');
+      } else {
+        setSlotError('We couldn\'t load available times right now. Please try again in a moment.');
+      }
     } finally {
       setLoading(false);
     }
@@ -210,6 +228,7 @@ export function useSlots(locationId: string) {
     changeMonth,
     isPastDate,
     isToday,
-    selectDate
+    selectDate,
+    slotError
   };
 }

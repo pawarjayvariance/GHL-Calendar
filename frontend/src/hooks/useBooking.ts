@@ -110,7 +110,10 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
       );
       
       const contactId = contactRes.data?.contact?.id;
-      if (!contactId) throw new Error("Could not create/find contact in GHL");
+      if (!contactId) {
+        console.error('[Contact Upsert Error] No contactId returned:', contactRes.data);
+        throw new Error("We couldn't process your information. Please try again or contact the clinic directly.");
+      }
 
       // 3. Waterfall Calendar Booking
       const startUTCISO = startTimeUTC;
@@ -177,15 +180,29 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
       }
 
       if (!booked) {
-        throw new Error("This time slot is no longer available on any of our calendars.");
+        throw new Error("Unfortunately, this time slot was just booked by someone else. Please go back and choose a different time.");
       }
 
       setView('success');
       onSuccess();
 
     } catch (error: any) {
-      console.error('Booking failed:', error);
-      setErrorMsg(error.response?.data?.error || error.message || 'Failed to complete booking. Please try again.');
+      console.error('[Booking Error]', {
+        locationId,
+        slot: activeSlot?.iso,
+        status: error.response?.status,
+        message: error.message,
+        data: error.response?.data
+      });
+      
+      // Show user-friendly message (technical details are logged above for developers)
+      if (error.response?.status === 401 || error.response?.status === 403) {
+        setErrorMsg('Something went wrong on our end. Please try again later or contact the clinic directly.');
+      } else if (!error.response && error.message === 'Network Error') {
+        setErrorMsg('We\'re having trouble connecting. Please check your internet and try again.');
+      } else {
+        setErrorMsg(error.message || 'We couldn\'t complete your booking right now. Please try again.');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -198,6 +215,7 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
     setFormData,
     submitting,
     errorMsg,
+    setErrorMsg,
     goToForm,
     resetBooking,
     submitBooking,

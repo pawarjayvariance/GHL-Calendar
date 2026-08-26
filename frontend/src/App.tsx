@@ -56,27 +56,50 @@ function App() {
 
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('booking_completed') === 'true') {
+
+      // Edge Case #18: Prevent duplicate booking on page refresh
+      // Clean the URL IMMEDIATELY so a refresh won't re-trigger
+      const cleanUrl = `/${locationId}`;
+      window.history.replaceState({}, '', cleanUrl);
+
       const email = urlParams.get('email') || '';
       const name = urlParams.get('name') || 'Guest';
       const phone = urlParams.get('phone') || '';
       
       const storedSlotStr = localStorage.getItem('pending_ghl_slot');
-      if (storedSlotStr && email) {
-        try {
-          const slot = JSON.parse(storedSlotStr);
-          slotsHook.setSelectedSlot(slot);
-          bookingHook.setView('form'); // Force UI to show loading screen
+
+      // Edge Case #14: localStorage cleared or private browsing - slot data is lost
+      if (!storedSlotStr) {
+        console.error('[Redirect Error] No pending_ghl_slot found in localStorage.');
+        bookingHook.setView('form');
+        bookingHook.setErrorMsg('Your session has expired. Please select a new time slot and try again.');
+        return;
+      }
+
+      // Edge Case #12: Email missing from redirect URL
+      if (!email) {
+        console.error('[Redirect Error] No email found in redirect URL params.');
+        bookingHook.setView('form');
+        bookingHook.setErrorMsg('We couldn\'t retrieve your details from the form. Please go back and try again.');
+        localStorage.removeItem('pending_ghl_slot');
+        return;
+      }
+
+      try {
+        const slot = JSON.parse(storedSlotStr);
+        slotsHook.setSelectedSlot(slot);
+        bookingHook.setView('form'); // Force UI to show loading screen
           
-          // Execute the booking immediately with the injected data
-          bookingHook.submitBooking(undefined, { name, email, phone }, slot);
+        // Execute the booking immediately with the injected data
+        bookingHook.submitBooking(undefined, { name, email, phone }, slot);
           
-          // Cleanup
-          localStorage.removeItem('pending_ghl_slot');
-          const cleanUrl = `/${locationId}`;
-          window.history.replaceState({}, '', cleanUrl);
-        } catch (e) {
-          console.error("Failed to parse stored slot", e);
-        }
+        // Cleanup
+        localStorage.removeItem('pending_ghl_slot');
+      } catch (e) {
+        console.error('[Redirect Error] Failed to parse stored slot:', e);
+        bookingHook.setView('form');
+        bookingHook.setErrorMsg('Something went wrong. Please select a new time slot and try again.');
+        localStorage.removeItem('pending_ghl_slot');
       }
     }
   }, [locationId]); // Run when location is set
@@ -87,12 +110,12 @@ function App() {
     return (
       <div className="bg-[#f9fafb] min-h-screen p-4 md:p-8 flex items-center justify-center font-sans">
          <div className="bg-white p-8 rounded-[24px] shadow-2xl text-center max-w-md w-full">
-           <div className="text-4xl mb-4">⚠️</div>
-           <h2 className="text-xl font-bold text-gray-900 mb-2">Missing Location ID</h2>
-           <p className="text-gray-600 mb-6">Please provide a valid location ID in the URL to load the calendar.</p>
+           <div className="text-4xl mb-4">📅</div>
+           <h2 className="text-xl font-bold text-gray-900 mb-2">Booking Page Not Found</h2>
+           <p className="text-gray-600 mb-4">It looks like this booking link is incomplete. Please use the link provided by your clinic to schedule an appointment.</p>
            <div className="bg-gray-50 rounded-lg p-4 text-sm text-gray-500 break-all text-left border border-gray-100">
              <span className="font-semibold text-gray-700 block mb-1">Example Format:</span>
-             {window.location.origin}/?locationId=abc123LocationId
+             {window.location.origin}/abc123LocationId
            </div>
          </div>
       </div>
@@ -147,6 +170,7 @@ function App() {
                           goToForm={bookingHook.goToForm}
                           is24HourFormat={slotsHook.is24HourFormat}
                           selectedTimezone={slotsHook.selectedTimezone}
+                          slotError={slotsHook.slotError}
                         />
                       </div>
                     </div>
@@ -162,6 +186,10 @@ function App() {
                     submitting={bookingHook.submitting}
                     errorMsg={bookingHook.errorMsg}
                     submitBooking={bookingHook.submitBooking}
+                    onGoBack={() => {
+                      bookingHook.resetBooking();
+                      slotsHook.setSelectedSlot(null);
+                    }}
                   />
                 </div>
               )}

@@ -11,6 +11,7 @@ interface SlotListProps {
   goToForm: () => void;
   is24HourFormat: boolean;
   selectedTimezone: string;
+  slotError: string;
 }
 
 export const SlotList: React.FC<SlotListProps> = ({
@@ -21,7 +22,8 @@ export const SlotList: React.FC<SlotListProps> = ({
   selectSlot,
   goToForm,
   is24HourFormat,
-  selectedTimezone
+  selectedTimezone,
+  slotError
 }) => {
   return (
     <div className="h-full flex flex-col bg-transparent overflow-hidden px-2 pb-2">
@@ -38,9 +40,19 @@ export const SlotList: React.FC<SlotListProps> = ({
           <div className="w-10 h-10 border-[3px] border-[#1a56db] border-t-transparent rounded-full animate-spin"></div>
           <p className="text-[14px] font-semibold text-gray-500 animate-pulse">Finding available times...</p>
         </div>
+      ) : slotError ? (
+        <div className="flex-1 flex items-center justify-center text-center animate-fade-in">
+          <div>
+            <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">
+              <span className="text-2xl">😔</span>
+            </div>
+            <p className="text-[16px] font-bold text-gray-900 mb-2">Oops! Something went wrong</p>
+            <p className="text-[13px] text-gray-500 max-w-[250px] mx-auto">{slotError}</p>
+          </div>
+        </div>
       ) : null}
 
-      {selectedDate && !loading && slots.length === 0 && (
+      {selectedDate && !loading && !slotError && slots.length === 0 && (
         <div className="flex-1 flex items-center justify-center text-center animate-fade-in">
           <div>
             <div className="w-16 h-16 bg-amber-50 rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">
