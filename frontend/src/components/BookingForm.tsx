@@ -46,7 +46,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
            try { msgData = JSON.parse(msgData); } catch {}
         }
         
-        console.log('📬 [Iframe Message Received]:', msgData);
+
 
         const isGhlMessage = typeof msgData === 'object' && msgData !== null;
         
@@ -61,7 +61,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
             (typeof msgData.type === 'string' && msgData.type.includes('form')); // broader net
 
           if (isSubmitEvent) {
-            console.log('✅ [Form Submission Detected]:', msgData);
+
             
             // Extract the user details from the form payload payload to use in the custom booking flow.
             const formData = msgData.formData || msgData.data || msgData || {};
@@ -75,7 +75,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                if (emailField) email = emailField.value;
             }
 
-            console.log('🚀 [Triggering Backend Booking] for email:', email);
+
             submitBooking(undefined, { name, email, phone });
           }
         } else if (typeof msgData === 'string' && msgData.toLowerCase().includes('form')) {
