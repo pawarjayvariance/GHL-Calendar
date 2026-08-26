@@ -52,19 +52,26 @@ export const SlotList: React.FC<SlotListProps> = ({
         </div>
       ) : null}
 
-      {selectedDate && !loading && !slotError && slots.length === 0 && (
-        <div className="flex-1 flex items-center justify-center text-center animate-fade-in">
-          <div>
-            <div className="w-16 h-16 bg-amber-50 rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">
-              <span className="text-2xl">🌙</span>
+      {selectedDate && !loading && !slotError && slots.length === 0 && (() => {
+        const dateObj = new Date(selectedDate.year, selectedDate.month, selectedDate.day);
+        const isWeekend = dateObj.getDay() === 0 || dateObj.getDay() === 6;
+        
+        return (
+          <div className="flex-1 flex items-center justify-center text-center animate-fade-in">
+            <div>
+              <div className="w-16 h-16 bg-amber-50 rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">
+                <span className="text-2xl">🌙</span>
+              </div>
+              <p className="text-[18px] font-bold text-gray-900">No appointments available</p>
+              <p className="text-[13px] text-gray-500 mt-2 max-w-[280px] mx-auto leading-relaxed">
+                {isWeekend 
+                  ? "The clinic may be closed for the weekend. Please select another date." 
+                  : "All appointments for this day are fully booked or outside business hours. Please select another date."}
+              </p>
             </div>
-            <p className="text-[18px] font-bold text-gray-900">No appointments available</p>
-            <p className="text-[13px] text-gray-500 mt-2 max-w-[280px] mx-auto leading-relaxed">
-              The clinic may be closed due to weekends, outside business hours, or a holiday. Please select another date.
-            </p>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {selectedDate && !loading && slots.length > 0 && (
         <div className="flex-1 flex flex-col min-h-0 animate-fade-in">
