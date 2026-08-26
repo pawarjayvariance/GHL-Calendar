@@ -58,8 +58,10 @@ export const SlotList: React.FC<SlotListProps> = ({
             <div className="w-16 h-16 bg-amber-50 rounded-full flex items-center justify-center mx-auto mb-4 shadow-sm">
               <span className="text-2xl">🌙</span>
             </div>
-            <p className="text-[18px] font-bold text-gray-900">No slots available right now</p>
-            <p className="text-[14px] text-gray-500 mt-2">Please select another date</p>
+            <p className="text-[18px] font-bold text-gray-900">No appointments available</p>
+            <p className="text-[13px] text-gray-500 mt-2 max-w-[280px] mx-auto leading-relaxed">
+              The clinic may be closed due to weekends, outside business hours, or a holiday. Please select another date.
+            </p>
           </div>
         </div>
       )}
