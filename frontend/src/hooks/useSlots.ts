@@ -40,7 +40,10 @@ export function useSlots(locationId: string) {
     return () => { isMounted = false; };
   }, []);
 
-  const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+  let firstDay = new Date(currentYear, currentMonth, 1).getDay();
+  // Convert JS Sunday-start to UI Monday-start (0 = Sunday, 1 = Monday, etc.)
+  firstDay = firstDay === 0 ? 6 : firstDay - 1;
+  
   const blankDays = Array.from({ length: firstDay });
   const totalDays = new Date(currentYear, currentMonth + 1, 0).getDate();
   const daysInMonth = Array.from({ length: totalDays }, (_, i) => i + 1);
