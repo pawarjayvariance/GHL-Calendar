@@ -4,7 +4,6 @@ import type { Slot } from '../types';
 import { convertLocalToUTC, formatSlotTime, formatUTCTime } from '../utils/dateUtils';
 import { fetchConfigWithRetry } from '../utils/apiUtils';
 
-// Using relative paths to hit Vite proxy
 
 export function useSlots(locationId: string) {
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
@@ -17,14 +16,12 @@ export function useSlots(locationId: string) {
   const [slotError, setSlotError] = useState('');
   const [is24HourFormat, setIs24HourFormat] = useState(false);
 
-  // Save selected slot to localStorage for redirect hack
   useEffect(() => {
     if (selectedSlot) {
       localStorage.setItem('pending_ghl_slot', JSON.stringify(selectedSlot));
     }
   }, [selectedSlot]);
 
-  // IP-based timezone detection on mount
   useEffect(() => {
     let isMounted = true;
     const fetchIpTimezone = async () => {
@@ -43,7 +40,6 @@ export function useSlots(locationId: string) {
     return () => { isMounted = false; };
   }, []);
 
-  // Calendar calculations
   const firstDay = new Date(currentYear, currentMonth, 1).getDay();
   const blankDays = Array.from({ length: firstDay });
   const totalDays = new Date(currentYear, currentMonth + 1, 0).getDate();
@@ -63,8 +59,6 @@ export function useSlots(locationId: string) {
     
     setCurrentMonth(newMonth);
     setCurrentYear(newYear);
-    // Intentionally not resetting selectedDate, selectedSlot, or slots
-    // so the slot list remains visible when changing calendar months
   };
 
   const isPastDate = (day: number) => {
@@ -115,10 +109,8 @@ export function useSlots(locationId: string) {
       const startMs = startUTCDate.getTime();
       const endMs = endUTCDate.getTime();
 
-      // 1. Fetch config from .NET API
       const { ghlToken, targetCalendarIds } = await fetchConfigWithRetry(locationId);
 
-      // 2. Parallel fetch for all target calendar IDs directly to GHL
       const slotMap: Record<string, { count: number; calendarIds: string[] }> = {};
       
       await Promise.all(
@@ -156,7 +148,6 @@ export function useSlots(locationId: string) {
         })
       );
 
-      // 3. Format the merged slots
       const formattedSlots = Object.entries(slotMap)
         .map(([iso, meta]: [string, any]) => {
           if (new Date(iso) <= now) return null;
@@ -180,7 +171,6 @@ export function useSlots(locationId: string) {
         data: error.response?.data
       });
       
-      // User-friendly messages (technical details are logged above for developers)
       if (!error.response || error.message === 'Network Error') {
         setSlotError('We\'re having trouble connecting right now. Please check your internet and try again.');
       } else if (error.response?.status === 404) {

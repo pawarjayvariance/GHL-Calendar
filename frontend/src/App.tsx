@@ -6,7 +6,6 @@ import { useSlots } from './hooks/useSlots';
 import { useBooking } from './hooks/useBooking';
 import { getTimezoneAbbr } from './utils/dateUtils';
 import { useState, useEffect } from 'react';
-// import { Sidebar } from './components/Sidebar';
 
 function App() {
   const [locationId, setLocationId] = useState<string>('');
@@ -14,25 +13,20 @@ function App() {
   const [isInitialized, setIsInitialized] = useState(false);
 
   useEffect(() => {
-    // Basic routing: extract locationId from pathname (e.g. /abc123LocationId)
     const path = window.location.pathname.replace(/^\/+|\/+$/g, '');
     let foundId = path;
     if (!foundId) {
-      // Fallback to query param if not in path
       const urlParams = new URLSearchParams(window.location.search);
       foundId = urlParams.get('locationId') || '';
       
-      // If we are returning from a redirect and don't have an ID, check local storage
       if (!foundId && urlParams.get('booking_completed') === 'true') {
          foundId = localStorage.getItem('ghl_location_id') || '';
       }
 
       if (foundId) {
         setLocationId(foundId);
-        // Save it for the redirect hack
         localStorage.setItem('ghl_location_id', foundId);
         
-        // Clean up the URL automatically for the user if not a redirect!
         if (!urlParams.get('booking_completed')) {
           window.history.replaceState({}, '', `/${foundId}`);
         }
@@ -46,19 +40,14 @@ function App() {
 
   const slotsHook = useSlots(locationId);
   const bookingHook = useBooking(slotsHook.selectedSlot, locationId, () => {
-    // Callback when booking succeeds (e.g. reload slots if we wanted to)
   });
 
   useEffect(() => {
-    // Handle the frontend redirect hack from GHL
-    // Wait until locationId is fully loaded into state before trying to book!
     if (!locationId) return;
 
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('booking_completed') === 'true') {
 
-      // Edge Case #18: Prevent duplicate booking on page refresh
-      // Clean the URL IMMEDIATELY so a refresh won't re-trigger
       const cleanUrl = `/${locationId}`;
       window.history.replaceState({}, '', cleanUrl);
 
@@ -68,7 +57,6 @@ function App() {
       
       const storedSlotStr = localStorage.getItem('pending_ghl_slot');
 
-      // Edge Case #14: localStorage cleared or private browsing - slot data is lost
       if (!storedSlotStr) {
         console.error('[Redirect Error] No pending_ghl_slot found in localStorage.');
         bookingHook.setView('form');
@@ -76,7 +64,6 @@ function App() {
         return;
       }
 
-      // Edge Case #12: Email missing from redirect URL
       if (!email) {
         console.error('[Redirect Error] No email found in redirect URL params.');
         bookingHook.setView('form');
@@ -90,10 +77,8 @@ function App() {
         slotsHook.setSelectedSlot(slot);
         bookingHook.setView('form'); // Force UI to show loading screen
           
-        // Execute the booking immediately with the injected data
         bookingHook.submitBooking(undefined, { name, email, phone }, slot);
           
-        // Cleanup
         localStorage.removeItem('pending_ghl_slot');
       } catch (e) {
         console.error('[Redirect Error] Failed to parse stored slot:', e);
@@ -202,7 +187,7 @@ function App() {
           </div>
         </div>
         
-        {/* Decorative background blobs */}
+        {}
         <div className="fixed top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-blue-100 blur-[100px] opacity-60 z-0 pointer-events-none"></div>
         <div className="fixed bottom-[-10%] right-[-10%] w-[30%] h-[30%] rounded-full bg-blue-50 blur-[80px] opacity-60 z-0 pointer-events-none"></div>
       </div>

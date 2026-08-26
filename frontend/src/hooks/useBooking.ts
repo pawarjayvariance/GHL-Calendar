@@ -3,7 +3,6 @@ import axios from 'axios';
 import type { Slot, ViewState } from '../types';
 import { fetchConfigWithRetry } from '../utils/apiUtils';
 
-// Using relative paths to hit Vite proxy
 export function useBooking(selectedSlot: Slot | null, locationId: string, onSuccess: () => void) {
   const [submitting, setSubmitting] = useState(false);
   const [bookedEmail, setBookedEmail] = useState('');
@@ -22,18 +21,13 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
         setFormId(config.formId || config.ghlFormId);
       } else { //remove this in production
         console.warn('No formId returned from backend for this location!');
-        // TODO: COMMENT THIS OUT FOR PRODUCTION! 
-        // This is just a fallback for local testing.
         setFormId('awezJkGlXj0SURh4nbCx');
       }
     } catch (e) {
       console.warn('Failed to fetch formId from config.');
-      // TODO: COMMENT THIS OUT FOR PRODUCTION! 
-      // This is just a fallback for local testing.
       setFormId('awezJkGlXj0SURh4nbCx'); //remove this in production
     }
 
-    // Now that we have the dynamic formId, show the form
     setView('form');
   };
 
@@ -72,10 +66,8 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
         startTimeUTC = new Date(startTimeUTC).toISOString().replace(/\.\d{3}Z$/, 'Z');
       }
 
-      // 1. Fetch Config from .NET API
       const { ghlToken, targetCalendarIds } = await fetchConfigWithRetry(locationId);
 
-      // Split finalName into first and last name to prevent "Michael Brown Brown" issue
       let fName = finalName;
       let lName = "";
       if (finalName) {
@@ -86,7 +78,6 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
         }
       }
 
-      // 2. Upsert Contact in GoHighLevel
       const contactRes = await axios.post(
         'https://services.leadconnectorhq.com/contacts/upsert',
         {
@@ -112,7 +103,6 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
         throw new Error("We couldn't process your information. Please try again or contact the clinic directly.");
       }
 
-      // 3. Waterfall Calendar Booking
       const startUTCISO = startTimeUTC;
       const endUTCISO = new Date(new Date(startUTCISO).getTime() + 30 * 60 * 1000).toISOString();
       const targetTimestamp = new Date(startUTCISO).getTime();
@@ -148,7 +138,6 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
 
           if (!isAvailable) continue; // Try next calendar
 
-          // 4. Book Appointment
           const bookRes = await axios.post(
             'https://services.leadconnectorhq.com/calendars/events/appointments',
             {
@@ -192,7 +181,6 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
         data: error.response?.data
       });
       
-      // Show user-friendly message (technical details are logged above for developers)
       if (error.response?.status === 401 || error.response?.status === 403) {
         setErrorMsg('Something went wrong on our end. Please try again later or contact the clinic directly.');
       } else if (!error.response && error.message === 'Network Error') {

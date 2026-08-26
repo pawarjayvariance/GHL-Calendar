@@ -23,7 +23,6 @@ export const BookingForm: React.FC<BookingFormProps> = ({
   const [iframeLoaded, setIframeLoaded] = useState(false);
 
   useEffect(() => {
-    // Inject the GHL form embed script if it hasn't been injected yet
     const existingScript = document.querySelector('script[src="https://link.msgsndr.com/js/form_embed.js"]');
     if (!existingScript) {
       const script = document.createElement('script');
@@ -32,13 +31,11 @@ export const BookingForm: React.FC<BookingFormProps> = ({
       document.body.appendChild(script);
     }
 
-    // Listen for messages from the iframe
     const handleMessage = (e: MessageEvent) => {
       try {
         let msgData = e.data;
         
         if (typeof msgData === 'string') {
-           // Wait strictly for the iFrameSizer height calculation, which happens AFTER the form renders
            if (msgData.includes('[iFrameSizer]') && msgData.includes(':size')) {
              setIframeLoaded(true);
            }
@@ -50,7 +47,6 @@ export const BookingForm: React.FC<BookingFormProps> = ({
         const isGhlMessage = typeof msgData === 'object' && msgData !== null;
         
         if (isGhlMessage) {
-          // Detect form submission success across various known GHL message formats
           const isSubmitEvent = 
             msgData.type === 'form-submission-successful' || 
             msgData.event === 'form_submit' || 
@@ -63,25 +59,21 @@ export const BookingForm: React.FC<BookingFormProps> = ({
           if (isSubmitEvent) {
             console.log('✅ [Form Submission Detected]:', msgData);
             
-            // Aggressively extract data, checking nested objects if needed
             const formData = msgData.formData || msgData.data || msgData || {};
             
             let email = formData.email || formData.email_address || formData['contact.email'] || '';
             let phone = formData.phone || formData.phone_number || formData['contact.phone'] || '';
             let name = formData.name || formData.first_name || formData.fullName || formData['contact.name'] || formData['contact.first_name'] || 'Guest';
 
-            // If we still can't find email, check if it's deeply nested inside an array of fields
             if (!email && Array.isArray(formData.formElements)) {
                const emailField = formData.formElements.find((f: any) => f.name === 'email' || f.type === 'email');
                if (emailField) email = emailField.value;
             }
 
-            // Always attempt to submit if we caught the event, to ensure the UI block engages
             console.log('🚀 [Triggering Backend Booking] for email:', email);
             submitBooking(undefined, { name, email, phone });
           }
         } else if (typeof msgData === 'string' && msgData.toLowerCase().includes('form')) {
-            // Failsafe for pure string messages
             submitBooking(undefined, { name: 'Guest', email: '', phone: '' });
         }
 
@@ -92,7 +84,6 @@ export const BookingForm: React.FC<BookingFormProps> = ({
 
     window.addEventListener('message', handleMessage);
     
-    // Fallback: If for some reason GHL doesn't send the size message, hide the loader after 8 seconds anyway
     const fallbackTimer = setTimeout(() => {
       setIframeLoaded(true);
     }, 8000);

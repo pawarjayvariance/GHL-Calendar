@@ -7,7 +7,6 @@ export const formatSlotTime = (iso: string, timezone: string, is24Hour: boolean 
     timeZone: timezone
   });
   
-  // Make 12h format look cleaner (e.g. "9:00am" instead of "09:00 AM") like Calendly
   if (!is24Hour) {
     return formatted.replace(/^0/, '').replace(' AM', 'am').replace(' PM', 'pm');
   }

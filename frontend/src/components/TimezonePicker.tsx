@@ -7,7 +7,6 @@ interface TimezonePickerProps {
   is24HourFormat: boolean;
 }
 
-// Group timezones by general region
 const getRegion = (tz: string) => {
   const parts = tz.split('/');
   if (parts.length > 1) {
@@ -25,14 +24,12 @@ const getRegion = (tz: string) => {
   return 'OTHER';
 };
 
-// Format timezone name for display
 const formatTzName = (tz: string) => {
   try {
     const formatter = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'long' });
     const parts = formatter.formatToParts(new Date());
     const longName = parts.find(p => p.type === 'timeZoneName')?.value;
     
-    // Some browsers return GMT+XX for obscure timezones, fallback to raw IANA if so
     if (longName && !longName.startsWith('GMT')) {
       return longName;
     }
@@ -42,7 +39,6 @@ const formatTzName = (tz: string) => {
   }
 };
 
-// Calculate current time in given timezone
 const getCurrentTimeInTz = (tz: string, is24Hour: boolean) => {
   try {
     const formatter = new Intl.DateTimeFormat('en-US', {
@@ -70,7 +66,6 @@ export const TimezonePicker: React.FC<TimezonePickerProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Update clock every minute by triggering a re-render
   const [, setTick] = useState(0);
   useEffect(() => {
     if (!isOpen) return;
@@ -78,7 +73,6 @@ export const TimezonePicker: React.FC<TimezonePickerProps> = ({
     return () => clearInterval(interval);
   }, [isOpen]);
 
-  // Scroll to selected option when opened
   useEffect(() => {
     if (isOpen && dropdownRef.current) {
       setTimeout(() => {
@@ -90,7 +84,6 @@ export const TimezonePicker: React.FC<TimezonePickerProps> = ({
     }
   }, [isOpen]);
 
-  // Handle outside click
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
@@ -101,13 +94,11 @@ export const TimezonePicker: React.FC<TimezonePickerProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Generate grouped timezones
   const groupedTimezones = useMemo(() => {
     const allTzs = Intl.supportedValuesOf('timeZone');
     const seenNames = new Set<string>();
     const deduplicatedTzs: string[] = [];
 
-    // Deduplicate by the exact string that will be displayed in the UI
     for (const tz of allTzs) {
       const displayName = formatTzName(tz);
       if (!seenNames.has(displayName)) {
@@ -132,7 +123,6 @@ export const TimezonePicker: React.FC<TimezonePickerProps> = ({
     return groups;
   }, [searchQuery]);
 
-  // Determine label for button
   const buttonLabel = useMemo(() => {
     try {
       const formatter = new Intl.DateTimeFormat('en-US', { timeZone: selectedTimezone, timeZoneName: 'short' });
@@ -182,7 +172,7 @@ export const TimezonePicker: React.FC<TimezonePickerProps> = ({
       {isOpen && (
         <div className="absolute bottom-[100%] left-0 mb-2 w-full sm:w-[400px] sm:-left-4 bg-white border border-gray-100 rounded-xl shadow-[0_-20px_60px_-15px_rgba(0,0,0,0.1)] z-50 overflow-hidden animate-slide-up origin-bottom">
 
-          {/* List */}
+          {}
           <div className="max-h-[320px] overflow-y-auto scroller p-2">
             {Object.keys(groupedTimezones).length === 0 ? (
               <div className="text-center py-8 text-gray-500 text-[14px]">No timezones found</div>
@@ -219,7 +209,7 @@ export const TimezonePicker: React.FC<TimezonePickerProps> = ({
                             {isSelected ? (
                               <Check className="w-4 h-4 text-[#1a56db]" />
                             ) : (
-                              <div className="w-4 h-4" /> // spacer
+                              <div className="w-4 h-4" />
                             )}
                           </div>
                         </button>
