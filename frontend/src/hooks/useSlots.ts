@@ -118,7 +118,9 @@ export function useSlots(locationId: string) {
       const startMs = startUTCDate.getTime();
       const endMs = endUTCDate.getTime();
 
-      const { ghlToken, targetCalendarIds } = await fetchConfigWithRetry(locationId);
+      const config = await fetchConfigWithRetry(locationId);
+      const ghlToken = config.providerToken;
+      const targetCalendarIds = config.providerCalendarMappings?.map((m: any) => m.ghlCalendarId) || [];
 
       const slotMap: Record<string, { count: number; calendarIds: string[] }> = {};
       

@@ -16,18 +16,17 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
     if (!selectedSlot) return;
     
     setErrorMsg('');
-    
     try {
       const config = await fetchConfigWithRetry(locationId);
-      if (config.formId || config.ghlFormId) {
-        setFormId(config.formId || config.ghlFormId);
-      } else { //remove this in production
+      if (config.ghlCustomFormId) {
+        setFormId(config.ghlCustomFormId);
+      } else {
         console.warn('No formId returned from backend for this location!');
-        setFormId('awezJkGlXj0SURh4nbCx');
+        setErrorMsg('Configuration error: No booking form available.');
       }
     } catch (e) {
-      console.warn('Failed to fetch formId from config.');
-      setFormId('awezJkGlXj0SURh4nbCx'); //remove this in production
+      console.warn('Failed to fetch formId from config.', e);
+      setErrorMsg('Failed to load booking form configuration.');
     }
 
     setView('form');
@@ -70,7 +69,9 @@ export function useBooking(selectedSlot: Slot | null, locationId: string, onSucc
         startTimeUTC = new Date(startTimeUTC).toISOString().replace(/\.\d{3}Z$/, 'Z');
       }
 
-      const { ghlToken, targetCalendarIds } = await fetchConfigWithRetry(locationId);
+      const config = await fetchConfigWithRetry(locationId);
+      const ghlToken = config.providerToken;
+      const targetCalendarIds = config.providerCalendarMappings?.map((m: any) => m.ghlCalendarId) || [];
 
       let fName = finalName;
       let lName = "";
