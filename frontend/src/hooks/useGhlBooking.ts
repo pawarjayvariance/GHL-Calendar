@@ -3,7 +3,7 @@ import axios from 'axios';
 import type { Slot, ViewState } from '../types';
 import { fetchConfigWithRetry } from '../utils/apiUtils';
 
-export function useBooking(selectedSlot: Slot | null, locationId: string, onSuccess: () => void) {
+export function useGhlBooking(selectedSlot: Slot | null, locationId: string, onSuccess: () => void) {
   const [submitting, setSubmitting] = useState(false);
   const [bookedEmail, setBookedEmail] = useState('');
   const [errorMsg, setErrorMsg] = useState('');

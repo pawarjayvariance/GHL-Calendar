@@ -1,0 +1,25 @@
+export interface ProviderCalendarMapping {
+  pmsOperatorId: string;
+  ghlCalendarId: string;
+}
+
+export interface LocationConfig {
+  connectorId: string;
+  ghlLocationId: string;
+  subDomain: string;
+  institutionId: string;
+  loctaionName: string;
+  source: string;
+  availabilityProvider: 'GHL' | 'NexHealth' | string;
+  providerToken: string;
+  providerCalendarMappings: ProviderCalendarMapping[];
+  ghlCustomFormId: string;
+  targetDoctorIds: string[];
+}
+
+export interface GHLResponse {
+  statusCode: number;
+  isSuccess: boolean;
+  message: string;
+  result: LocationConfig;
+}

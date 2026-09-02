@@ -5,6 +5,7 @@ import type { Slot } from '../types';
 interface BookingFormProps {
   selectedSlot: Slot | null;
   formId: string;
+  mappedGhlCalendarId?: string;
   submitting: boolean;
   errorMsg: string;
   submitBooking: (e?: React.FormEvent, overrideData?: { name: string; email: string; phone: string }) => void;
@@ -14,6 +15,7 @@ interface BookingFormProps {
 export const BookingForm: React.FC<BookingFormProps> = ({
   selectedSlot,
   formId,
+  mappedGhlCalendarId,
   submitting,
   errorMsg,
   submitBooking,
@@ -145,7 +147,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
 
       {formId && (
         <iframe
-          src={`https://api.leadconnectorhq.com/widget/form/${formId}?appointment_date=${selectedSlot ? encodeURIComponent(selectedSlot.iso) : ''}`}
+          src={`https://api.leadconnectorhq.com/widget/form/${formId}?calendar_id=${mappedGhlCalendarId || ''}&appointment_date=${selectedSlot ? encodeURIComponent(selectedSlot.iso) : ''}`}
           style={{ width: '100%', height: '100%', border: 'none', borderRadius: '8px', minHeight: '676px' }}
           id={`inline-${formId}`}
           data-layout="{'id':'INLINE'}"
