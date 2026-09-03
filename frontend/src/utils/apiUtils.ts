@@ -2,7 +2,6 @@ import axios from 'axios';
 // Fetches the location configuration (like GHL Token and target calendars).
 // Implements a retry mechanism: if the initial fetch fails, it attempts to get a refresh token first.
 let activeLocationId = '';
-let latestToken = '';
 let activeAvailabilityProvider = '';
 
 // Force refreshes the token and returns the new config data.
@@ -42,9 +41,6 @@ export const fetchConfigWithRetry = async (locationId: string) => {
     if (config && config.availabilityProvider) {
       activeAvailabilityProvider = config.availabilityProvider;
     }
-    if (config && config.nexhealthToken) {
-      latestToken = config.nexhealthToken;
-    }
     return config;
   } catch (error) {
     console.warn("locationconfig API failed, attempting to refresh token...");
@@ -56,11 +52,7 @@ export const fetchConfigWithRetry = async (locationId: string) => {
       const refreshResponse = await axios.post(`https://dentalapi.varianceinfotech.com/api/LocationConfiguration/refreshtoken`, payload);
       
       if (refreshResponse.data?.isSuccess && (refreshResponse.data?.result?.nexhealthToken || refreshResponse.data?.result?.ghlToken)) {
-        const config = refreshResponse.data.result;
-        if (config && config.nexhealthToken) {
-          latestToken = config.nexhealthToken;
-        }
-        return config;
+        return refreshResponse.data.result;
       }
       
       const configRetry = await axios.get(`https://dentalapi.varianceinfotech.com/api/LocationConfiguration/locationconfig?locationId=${locationId}`);
@@ -68,9 +60,6 @@ export const fetchConfigWithRetry = async (locationId: string) => {
         throw new Error('Failed to fetch location config even after refresh');
       }
       const config = configRetry.data.result;
-      if (config && config.nexhealthToken) {
-        latestToken = config.nexhealthToken;
-      }
       return config;
     } catch (refreshError) {
       throw refreshError;
@@ -122,8 +111,6 @@ axios.interceptors.response.use(
         const freshConfig = await forceRefreshToken(activeLocationId);
         
         if (freshConfig && (freshConfig.nexhealthToken || freshConfig.ghlToken)) {
-          latestToken = freshConfig.nexhealthToken; // Keep default for backward compat
-
           const isGhlTarget = originalRequest?.url?.includes('leadconnectorhq.com');
           const targetToken = isGhlTarget ? freshConfig.ghlToken : freshConfig.nexhealthToken;
           

@@ -64,9 +64,7 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
         startTimeUTC = new Date(startTimeUTC).toISOString().replace(/\.\d{3}Z$/, 'Z');
       }
 
-      const selectedDoctorId = activeSlot.providerId || (config?.providerCalendarMappings[0]?.pmsOperatorId);
-      const matchedCalendarMapping = config?.providerCalendarMappings.find((mappingObj: any) => mappingObj.pmsOperatorId === selectedDoctorId);
-      const targetGhlCalendarId = matchedCalendarMapping?.ghlCalendarId || '';
+
 
       let fName = finalName;
       let lName = "";
@@ -158,7 +156,7 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
           if (!isAvailable) continue; // Try next provider
 
           // Book the appointment
-          const bookRes = await axios.post(
+          await axios.post(
             'https://services.leadconnectorhq.com/calendars/events/appointments',
             {
               calendarId: targetGhlCalendarId,

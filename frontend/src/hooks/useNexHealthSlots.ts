@@ -4,9 +4,7 @@ import type { Slot } from '../types';
 import { formatSlotTime, formatUTCTime } from '../utils/dateUtils';
 import type { LocationConfig } from '../types/config';
 
-import { forceRefreshToken } from '../utils/apiUtils';
-
-export function useNexHealthSlots(config: LocationConfig | null, locationId: string) {
+export function useNexHealthSlots(config: LocationConfig | null, _locationId: string) {
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
   const [selectedDate, setSelectedDate] = useState<{ day: number, month: number, year: number } | null>(null);
@@ -16,14 +14,6 @@ export function useNexHealthSlots(config: LocationConfig | null, locationId: str
   const [loading, setLoading] = useState(false);
   const [slotError, setSlotError] = useState('');
   const [is24HourFormat, setIs24HourFormat] = useState(false);
-
-  const [activeToken, setActiveToken] = useState(config?.nexhealthToken || '');
-
-  useEffect(() => {
-    if (config?.nexhealthToken) {
-      setActiveToken(config.nexhealthToken);
-    }
-  }, [config?.nexhealthToken]);
 
   useEffect(() => {
     if (selectedSlot) {
