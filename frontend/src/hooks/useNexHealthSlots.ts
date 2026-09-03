@@ -121,74 +121,48 @@ export function useNexHealthSlots(config: LocationConfig | null, locationId: str
           ? config.targetDoctorIds 
           : config.providerCalendarMappings.map(m => m.pmsOperatorId);
         
-        // Helper to fetch from NexHealth, so we can retry on 401
-        const attemptFetch = async (token: string) => {
-          await Promise.all(
-            providerIds.map(async (providerId: string) => {
-              try {
-                // NexHealth GET /available_slots
-                const response = await axios.get(`https://nexhealth.info/available_slots`, {
-                  params: {
-                    subdomain: config.subDomain,
-                    start_date: `${year}-${monthStr}-${dayStr}`,
-                    days: 1,
-                    'lids[]': config.institutionId,
-                    'pids[]': providerId
-                  },
-                  headers: {
-                    Authorization: `Bearer ${token}`,
-                    Accept: 'application/json',
-                    'Nex-Api-Version': 'v3.0.0'
+        await Promise.all(
+          providerIds.map(async (providerId: string) => {
+            try {
+              // NexHealth GET /available_slots
+              const response = await axios.get(`https://nexhealth.info/available_slots`, {
+                params: {
+                  subdomain: config.subDomain,
+                  start_date: `${year}-${monthStr}-${dayStr}`,
+                  days: 1,
+                  'lids[]': config.institutionId,
+                  'pids[]': providerId
+                },
+                headers: {
+                  Authorization: `Bearer ${activeToken}`,
+                  Accept: 'application/json',
+                  'Nex-Api-Version': 'v3.0.0'
+                }
+              });
+
+              const data = response.data?.data || response.data || [];
+              
+              if (Array.isArray(data)) {
+                data.forEach((locationData: any) => {
+                  if (locationData.slots && Array.isArray(locationData.slots)) {
+                    locationData.slots.forEach((slot: any) => {
+                      const slotIso = slot.time;
+                      if (typeof slotIso === 'string') {
+                        if (!slotMap[slotIso]) {
+                          slotMap[slotIso] = { count: 0, providerIds: [] };
+                        }
+                        slotMap[slotIso].count++;
+                        slotMap[slotIso].providerIds.push(providerId);
+                      }
+                    });
                   }
                 });
-
-                const data = response.data?.data || response.data || [];
-                
-                if (Array.isArray(data)) {
-                  data.forEach((locationData: any) => {
-                    if (locationData.slots && Array.isArray(locationData.slots)) {
-                      locationData.slots.forEach((slot: any) => {
-                        const slotIso = slot.time;
-                        if (typeof slotIso === 'string') {
-                          if (!slotMap[slotIso]) {
-                            slotMap[slotIso] = { count: 0, providerIds: [] };
-                          }
-                          slotMap[slotIso].count++;
-                          slotMap[slotIso].providerIds.push(providerId);
-                        }
-                      });
-                    }
-                  });
-                }
-              } catch (err: any) {
-                if (err.response?.status === 401) {
-                  throw err; // Escalate 401 so the outer block can catch it and refresh
-                }
-                console.warn(`Failed to fetch slots for provider ${providerId}`, err);
               }
-            })
-          );
-        };
-
-        try {
-          await attemptFetch(activeToken);
-        } catch (fetchErr: any) {
-          if (fetchErr.response?.status === 401 && locationId) {
-            console.warn('[NexHealth Slots] Token expired. Attempting refresh...');
-            // Refresh token
-            const freshConfig = await forceRefreshToken(locationId);
-            if (freshConfig && freshConfig.providerToken) {
-              setActiveToken(freshConfig.providerToken);
-              console.log('[NexHealth Slots] Token refreshed. Retrying slots fetch...');
-              // Retry with fresh token
-              await attemptFetch(freshConfig.providerToken);
-            } else {
-              throw fetchErr;
+            } catch (err: any) {
+              console.warn(`Failed to fetch slots for provider ${providerId}`, err);
             }
-          } else {
-            throw fetchErr;
-          }
-        }
+          })
+        );
       } // End NexHealth else block
 
       // Format, filter, and sort the aggregated slots.
