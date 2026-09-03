@@ -1,9 +1,11 @@
-# GHL Custom Calendar Frontend
+# GHL & NexHealth Custom Calendar Frontend
 
 ## Overview
-This is a custom React application built with Vite and TailwindCSS that provides a beautiful, modern, Calendly-style booking experience for GoHighLevel (GHL) calendars. 
+This is a custom React application built with Vite and TailwindCSS that provides a beautiful, modern, Calendly-style booking experience.
 
-It completely replaces the standard GHL calendar widget to offer better UI/UX, timezone support, and advanced edge-case handling, while still relying on GHL for availability and actual form submission.
+It features a **hybrid architecture** that combines the best of two systems:
+1. **NexHealth** for fetching highly accurate available time slots and operatories.
+2. **GoHighLevel (GHL)** for rendering patient intake forms, capturing leads, and finalizing appointments in the CRM.
 
 ---
 
@@ -19,14 +21,14 @@ It completely replaces the standard GHL calendar widget to offer better UI/UX, t
    ```bash
    npm run dev
    ```
-   The app will typically run at `http://localhost:5173`. 
+   The app will run at `http://localhost:5173`. 
    To test the calendar, you MUST append a valid Location ID to the URL, for example: `http://localhost:5173/YOUR_LOCATION_ID`
 
 3. **Build for Production**
    ```bash
    npm run build
    ```
-   This will output optimized static files into the `dist` directory, ready to be hosted on Vercel, Netlify, or any static file server.
+   Outputs optimized static files into the `dist` directory, ready to be hosted.
 
 ---
 
@@ -34,32 +36,28 @@ It completely replaces the standard GHL calendar widget to offer better UI/UX, t
 
 ### 1. Initialization (The Location ID)
 The app is entirely dynamic and tenant-based. It requires a `LocationId` to function. 
-When the app loads, `App.tsx` extracts the Location ID directly from the URL path (e.g., `yourdomain.com/{LocationId}`). If it is missing, a friendly error screen is shown.
+When the app loads, `App.tsx` extracts the Location ID from the URL path. If missing, a friendly error screen is shown.
 
 ### 2. Backend Configuration Sync (`apiUtils.ts`)
-Using the Location ID, the app calls the `.NET` backend (`https://dentalapi.varianceinfotech.com`) to fetch the configuration for that specific clinic. 
-This configuration includes:
-- The **GoHighLevel API Token**
-- The **Target Calendar IDs**
-- The **Form ID** (used for the patient details step)
+The app calls the `.NET` backend (`https://dentalapi.varianceinfotech.com`) to fetch the configuration for that specific clinic. 
+Crucially, this configuration includes:
+- **`nexhealthToken` & `ghlToken`**: Dynamic authentication tokens (with automatic refresh/retry interceptors on 401 Unauthorized errors).
+- **`providerCalendarMappings`**: A critical map linking NexHealth Provider/Operatory IDs to GoHighLevel Calendar IDs.
+- **`ghlCustomFormId`**: The specific GHL intake form to render.
 
-### 3. Fetching Slots (`useSlots.ts`)
-When a user selects a date on the calendar, the app talks directly to the GoHighLevel API (`/free-slots`).
-- It translates the user's local timezone into UTC.
-- It asks GHL for slots on that date.
-- It translates the returned UTC slots back into the user's selected timezone for display.
-- *Note: Weekends, business hours, and holidays are 100% controlled by GHL calendar settings. If GHL returns no slots, the UI displays an empty state.*
+### 3. Fetching Slots via NexHealth (`useNexHealthSlots.ts`)
+When the `availabilityProvider` is set to `NexHealth`:
+- The app talks directly to the NexHealth API (`/available_slots`).
+- It iterates over the target NexHealth doctors and fetches their slots.
+- **Critical Logic:** As it parses the slots, it securely extracts *both* the `provider_id` and the `operatory_id` directly from the raw NexHealth JSON and stores them in React state for later use.
 
-### 4. The Booking Flow & "Redirect Hack" (`useBooking.ts`)
-Because the actual patient detail form is an embedded GoHighLevel iframe, browser cross-origin security rules block us from reading the form data or intercepting the "Submit" button. 
-
-To bypass this securely, we use a redirect architecture:
-1. When a user clicks a time slot, we save that exact slot to the browser's `localStorage` (as `pending_ghl_slot`).
-2. The user fills out the GHL form in the iframe.
-3. The GHL form is configured (inside GHL) to redirect back to our app upon success, appending URL parameters: `?booking_completed=true&name={{contact.name}}&email={{contact.email}}`
-4. Our `App.tsx` detects the `booking_completed` URL parameter.
-5. It immediately cleans the URL (to prevent accidental double-bookings on refresh), pulls the selected slot out of `localStorage`, and silently calls the GoHighLevel API in the background to officially lock in the appointment.
-6. The user sees a "Securing your appointment..." spinner, followed by the Success Screen.
+### 4. The Booking Flow & "Redirect Hack" (`useNexHealthBooking.ts`)
+Because the patient detail form is an embedded GoHighLevel iframe, browser cross-origin security rules block us from intercepting the "Submit" button. We bypass this securely:
+1. **Save State:** When a user clicks a time slot, we save the exact slot (with its extracted `operatory_id`) to `localStorage` (as `pending_ghl_slot`).
+2. **Form Submission:** The user fills out the GHL form in the iframe, which redirects back to our app upon success: `?booking_completed=true&name={{contact.name}}&email={{contact.email}}`
+3. **Contact Upsert:** `App.tsx` detects the redirect, cleans the URL, pulls the saved slot from `localStorage`, and triggers `submitBooking`. The code first hits the GHL `/contacts/upsert` API to sync the patient into the CRM.
+4. **Calendar Mapping (Waterfall):** The frontend checks *both* the NexHealth Provider ID and Operatory ID against the `.NET` `providerCalendarMappings` array. Once it finds a matching GoHighLevel Calendar ID, it checks `/free-slots` to confirm availability.
+5. **Final Booking:** It officially books the appointment in GoHighLevel via `/calendars/events/appointments`.
 
 ---
 
@@ -72,38 +70,36 @@ To set this up inside GoHighLevel:
 2. Open the form you are using for the calendar.
 3. Click on the **Options** tab (or Settings gear).
 4. Under the **"On Submit"** action, change it from "Message" to **"Open URL"**.
-5. In the URL box, enter your frontend app's domain with the following query variables exactly:
+5. In the URL box, enter your frontend app's domain exactly like this:
    ```text
    https://your-react-app-domain.com/?booking_completed=true&name={{contact.name}}&email={{contact.email}}&phone={{contact.phone}}
    ```
-   *(Note: Replace `https://your-react-app-domain.com` with your actual live frontend domain, or `http://localhost:5173` if testing locally).*
-
-When the user submits the GHL form, GHL will automatically swap those `{{contact}}` tags with the actual names and emails they typed in, redirect them back to our app, and trigger our background booking process!
+   *(Replace with your actual live frontend domain, or `http://localhost:5173` if testing locally).*
 
 ---
 
 ## 🛡️ Edge Cases Handled
 
-This application has been hardened to handle numerous edge cases gracefully without crashing or showing technical errors to patients:
-
-- **Missing Location ID:** Shows a friendly "Booking Page Not Found" screen with an example URL format.
-- **Duplicate Booking Prevention:** The redirect URL parameters are erased from the browser history within milliseconds. If a user mashes the F5 Refresh button during booking, it will not double-book them.
-- **Expired Sessions:** If a user is using strict privacy browsers (like Brave) or clears their `localStorage` mid-booking, the app gracefully returns them to the calendar with a "Session Expired" message instead of crashing.
-- **Missing Redirect Data:** If GHL fails to pass the email in the redirect URL, the booking is aborted safely.
-- **Slot Sniping:** If another user books the exact same time slot while the current user is typing in their name in the form, the booking API will throw an error and we show a friendly "This slot was just taken by someone else" screen.
-- **Network Failures:** If the `.NET` server goes offline or the user loses Wi-Fi, friendly network error messages are displayed while technical details are logged to the developer console.
+- **Dynamic Token Refreshing:** Hardcoded tokens expire. Our Axios interceptors (`apiUtils.ts`) catch `401 Unauthorized` errors, silently ask the `.NET` API for fresh tokens, and seamlessly retry the failed request without the user ever noticing.
+- **Provider vs Operatory Mapping Mismatches:** Dental PMS systems often confuse Providers and Operatories. The booking logic automatically tests *both* the Provider ID and the Operatory ID against the backend configuration to guarantee a match.
+- **String vs Integer Mismatches:** The backend might return IDs as strings (`"123"`) while NexHealth returns them as numbers (`123`). The booking matching algorithm intentionally uses loose equality (`==`) to prevent strict type mismatch bugs.
+- **Missing GHL Mappings:** If the `.NET` backend forgets to configure the `providerCalendarMappings`, the UI intercepts the failure and cleanly displays a specific `"Configuration Error"` on the screen so developers know exactly what to fix.
+- **State Loss on Refresh:** If a user accidentally refreshes the page mid-booking, the app automatically falls back to `localStorage` to retrieve the `operatory_id` and selected slot so the booking doesn't crash.
 
 ---
 
 ## ⚠️ Critical Developer Precautions
 
-If you are modifying this codebase in the future, please adhere to these strict rules to avoid breaking the core functionality:
+If you are modifying this codebase, adhere to these strict rules to avoid breaking core functionality:
 
 1. **Do NOT touch the GHL Redirect URL format**
-   The entire booking engine relies on the GoHighLevel form redirecting back to us with very specific query parameters. If someone changes the GHL Form settings and accidentally deletes `?booking_completed=true` or removes the `&email={{contact.email}}` part, the app will completely fail to secure the appointment.
+   The booking engine relies on GHL redirecting back with very specific query parameters. Deleting `?booking_completed=true` or removing the `&email={{contact.email}}` merge tags will completely break the app.
 
 2. **Don't mess with `localStorage` keys**
-   During the redirect process, we temporarily save the user's selected time slot into their browser's memory using the key `"pending_ghl_slot"`. If you try to clear `localStorage` aggressively (e.g., calling `localStorage.clear()` randomly on page load), it will wipe out the user's selected slot and crash the booking process.
+   We temporarily save the user's selected time slot into `localStorage` under the key `"pending_ghl_slot"`. Aggressively clearing localStorage mid-session will crash the booking process.
 
-3. **Never try to manually calculate Timezones**
-   The code in `dateUtils.ts` (specifically `convertLocalToUTC`) handles complex timezone math and Daylight Savings Time (DST) seamlessly. If a bug ever occurs with times being off by 1 hour, **do not try to fix it by manually adding/subtracting hours in code**. It is almost always a configuration error inside the GoHighLevel dashboard's calendar timezone settings!
+3. **Never hardcode Authentication Tokens**
+   The tokens (`nexhealthToken` and `ghlToken`) MUST be pulled dynamically from the `locationconfig` API. Do not attempt to bypass the `apiUtils.ts` retry interceptor logic.
+
+4. **Always provide `ghlToken` alongside `nexhealthToken`**
+   Even when the `availabilityProvider` is set to `"NexHealth"`, the `.NET` API must still provide the `"ghlToken"` because the final step of the pipeline ALWAYS requires authenticating with GoHighLevel to officially schedule the appointment.
