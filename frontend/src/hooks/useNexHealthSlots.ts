@@ -4,8 +4,9 @@ import type { Slot } from '../types';
 import { formatSlotTime, formatUTCTime } from '../utils/dateUtils';
 import type { LocationConfig } from '../types/config';
 
+import { forceRefreshToken } from '../utils/apiUtils';
 
-export function useNexHealthSlots(config: LocationConfig | null) {
+export function useNexHealthSlots(config: LocationConfig | null, locationId: string) {
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
   const [selectedDate, setSelectedDate] = useState<{ day: number, month: number, year: number } | null>(null);
@@ -15,6 +16,14 @@ export function useNexHealthSlots(config: LocationConfig | null) {
   const [loading, setLoading] = useState(false);
   const [slotError, setSlotError] = useState('');
   const [is24HourFormat, setIs24HourFormat] = useState(false);
+
+  const [activeToken, setActiveToken] = useState(config?.providerToken || '');
+
+  useEffect(() => {
+    if (config?.providerToken) {
+      setActiveToken(config.providerToken);
+    }
+  }, [config?.providerToken]);
 
   useEffect(() => {
     if (selectedSlot) {
@@ -112,52 +121,75 @@ export function useNexHealthSlots(config: LocationConfig | null) {
           ? config.targetDoctorIds 
           : config.providerCalendarMappings.map(m => m.pmsOperatorId);
         
-        await Promise.all(
-          providerIds.map(async (providerId: string) => {
-            try {
-              // NexHealth GET /available_slots
-              const response = await axios.get(`https://nexhealth.info/available_slots`, {
-                params: {
-                  subdomain: config.subDomain,
-                  start_date: `${year}-${monthStr}-${dayStr}`,
-                  days: 1,
-                  'lids[]': config.institutionId,
-                  'pids[]': providerId
-                },
-                headers: {
-                  Authorization: authToken,
-                  Accept: 'application/json',
-                  'Nex-Api-Version': 'v3.0.0'
-                }
-              });
+        // Helper to fetch from NexHealth, so we can retry on 401
+        const attemptFetch = async (token: string) => {
+          await Promise.all(
+            providerIds.map(async (providerId: string) => {
+              try {
+                // NexHealth GET /available_slots
+                const response = await axios.get(`https://nexhealth.info/available_slots`, {
+                  params: {
+                    subdomain: config.subDomain,
+                    start_date: `${year}-${monthStr}-${dayStr}`,
+                    days: 1,
+                    'lids[]': config.institutionId,
+                    'pids[]': providerId
+                  },
+                  headers: {
+                    Authorization: `Bearer ${token}`,
+                    Accept: 'application/json',
+                    'Nex-Api-Version': 'v3.0.0'
+                  }
+                });
 
-            // Assuming NexHealth returns an array of slots under data or similar structure
-            // NOTE: The exact response structure depends on the specific NexHealth API version.
-            // Adjust the parsing logic based on actual NexHealth response format.
-            const data = response.data?.data || response.data || [];
-            
-            if (Array.isArray(data)) {
-              data.forEach((locationData: any) => {
-                if (locationData.slots && Array.isArray(locationData.slots)) {
-                  locationData.slots.forEach((slot: any) => {
-                    const slotIso = slot.time;
-                    if (typeof slotIso === 'string') {
-                      if (!slotMap[slotIso]) {
-                        slotMap[slotIso] = { count: 0, providerIds: [] };
-                      }
-                      slotMap[slotIso].count++;
-                      slotMap[slotIso].providerIds.push(providerId);
+                const data = response.data?.data || response.data || [];
+                
+                if (Array.isArray(data)) {
+                  data.forEach((locationData: any) => {
+                    if (locationData.slots && Array.isArray(locationData.slots)) {
+                      locationData.slots.forEach((slot: any) => {
+                        const slotIso = slot.time;
+                        if (typeof slotIso === 'string') {
+                          if (!slotMap[slotIso]) {
+                            slotMap[slotIso] = { count: 0, providerIds: [] };
+                          }
+                          slotMap[slotIso].count++;
+                          slotMap[slotIso].providerIds.push(providerId);
+                        }
+                      });
                     }
                   });
                 }
-              });
+              } catch (err: any) {
+                if (err.response?.status === 401) {
+                  throw err; // Escalate 401 so the outer block can catch it and refresh
+                }
+                console.warn(`Failed to fetch slots for provider ${providerId}`, err);
+              }
+            })
+          );
+        };
+
+        try {
+          await attemptFetch(activeToken);
+        } catch (fetchErr: any) {
+          if (fetchErr.response?.status === 401 && locationId) {
+            console.warn('[NexHealth Slots] Token expired. Attempting refresh...');
+            // Refresh token
+            const freshConfig = await forceRefreshToken(locationId);
+            if (freshConfig && freshConfig.providerToken) {
+              setActiveToken(freshConfig.providerToken);
+              console.log('[NexHealth Slots] Token refreshed. Retrying slots fetch...');
+              // Retry with fresh token
+              await attemptFetch(freshConfig.providerToken);
+            } else {
+              throw fetchErr;
             }
-          } catch (err) {
-            console.warn(`Failed to fetch slots for provider ${providerId}`, err);
+          } else {
+            throw fetchErr;
           }
-        })
-      );
-    } // End NexHealth else block
+        }
+      } // End NexHealth else block
 
       // Format, filter, and sort the aggregated slots.
       // Removes any slots that are in the past relative to the exact current time.

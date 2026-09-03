@@ -14,7 +14,7 @@ interface NexHealthBookingFlowProps {
 }
 
 export function NexHealthBookingFlow({ locationId, config }: NexHealthBookingFlowProps) {
-  const slotsHook = useNexHealthSlots(config);
+  const slotsHook = useNexHealthSlots(config, locationId);
   const bookingHook = useNexHealthBooking(slotsHook.selectedSlot, config, () => {
   });
 
