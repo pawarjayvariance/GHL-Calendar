@@ -17,13 +17,13 @@ export function useNexHealthSlots(config: LocationConfig | null, locationId: str
   const [slotError, setSlotError] = useState('');
   const [is24HourFormat, setIs24HourFormat] = useState(false);
 
-  const [activeToken, setActiveToken] = useState(config?.providerToken || '');
+  const [activeToken, setActiveToken] = useState(config?.nexhealthToken || '');
 
   useEffect(() => {
-    if (config?.providerToken) {
-      setActiveToken(config.providerToken);
+    if (config?.nexhealthToken) {
+      setActiveToken(config.nexhealthToken);
     }
-  }, [config?.providerToken]);
+  }, [config?.nexhealthToken]);
 
   useEffect(() => {
     if (selectedSlot) {
@@ -113,7 +113,7 @@ export function useNexHealthSlots(config: LocationConfig | null, locationId: str
         // Loop through config.providerCalendarMappings and fetch from GHL API using ghlCalendarId
         console.warn('GHL slot fetching is not yet implemented.');
       } else {
-        const authToken = `Bearer ${config.providerToken}`;
+        const authToken = `Bearer ${config.nexhealthToken}`;
 
         // Fetch available slots from NexHealth for each provider in the waterfall
         // Using targetDoctorIds as requested by the user, falling back to mappings
@@ -130,11 +130,11 @@ export function useNexHealthSlots(config: LocationConfig | null, locationId: str
                   subdomain: config.subDomain,
                   start_date: `${year}-${monthStr}-${dayStr}`,
                   days: 1,
-                  'lids[]': config.institutionId,
+                  'lids[]': config.nexhealthLocationId,
                   'pids[]': providerId
                 },
                 headers: {
-                  Authorization: `Bearer ${activeToken}`,
+                  Authorization: authToken,
                   Accept: 'application/json',
                   'Nex-Api-Version': 'v3.0.0'
                 }

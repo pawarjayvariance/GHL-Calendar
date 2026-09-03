@@ -7,11 +7,12 @@ export interface LocationConfig {
   connectorId: string;
   ghlLocationId: string;
   subDomain: string;
-  institutionId: string;
+  nexhealthLocationId: string;
   loctaionName: string;
   source: string;
   availabilityProvider: 'GHL' | 'NexHealth' | string;
-  providerToken: string;
+  nexhealthToken: string;
+  ghlToken?: string;
   providerCalendarMappings: ProviderCalendarMapping[];
   ghlCustomFormId: string;
   targetDoctorIds: string[];

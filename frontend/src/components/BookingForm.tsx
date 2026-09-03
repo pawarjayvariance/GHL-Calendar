@@ -101,7 +101,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
     };
   }, [submitBooking]);
 
-  if (!formId && !submitting) {
+  if (!formId && !submitting && !errorMsg) {
     return (
       <div className="flex flex-col items-center justify-center h-full min-h-[400px] text-center p-8 bg-white rounded-xl">
         <div className="text-4xl mb-4">⚠️</div>

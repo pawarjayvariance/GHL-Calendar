@@ -3,13 +3,18 @@ import axios from 'axios';
 // Implements a retry mechanism: if the initial fetch fails, it attempts to get a refresh token first.
 let activeLocationId = '';
 let latestToken = '';
+let activeAvailabilityProvider = '';
 
 // Force refreshes the token and returns the new config data.
 export const forceRefreshToken = async (locationId: string) => {
   try {
-    const refreshResponse = await axios.get(`https://dentalapi.varianceinfotech.com/api/LocationConfiguration/refreshtoken?locationId=${locationId}`);
+    const payload = {
+      ghlLocationId: locationId,
+      availabilityProvider: activeAvailabilityProvider || 'NexHealth'
+    };
+    const refreshResponse = await axios.post(`https://dentalapi.varianceinfotech.com/api/LocationConfiguration/refreshtoken`, payload);
     
-    if (refreshResponse.data?.isSuccess && refreshResponse.data?.result?.ghlToken) {
+    if (refreshResponse.data?.isSuccess && (refreshResponse.data?.result?.nexhealthToken || refreshResponse.data?.result?.ghlToken)) {
       return refreshResponse.data.result;
     }
     
@@ -34,19 +39,26 @@ export const fetchConfigWithRetry = async (locationId: string) => {
       throw new Error('Config API returned false success');
     }
     const config = response.data.result;
-    if (config && config.providerToken) {
-      latestToken = config.providerToken;
+    if (config && config.availabilityProvider) {
+      activeAvailabilityProvider = config.availabilityProvider;
+    }
+    if (config && config.nexhealthToken) {
+      latestToken = config.nexhealthToken;
     }
     return config;
   } catch (error) {
     console.warn("locationconfig API failed, attempting to refresh token...");
     try {
-      const refreshResponse = await axios.get(`https://dentalapi.varianceinfotech.com/api/LocationConfiguration/refreshtoken?locationId=${locationId}`);
+      const payload = {
+        ghlLocationId: locationId,
+        availabilityProvider: activeAvailabilityProvider || 'NexHealth'
+      };
+      const refreshResponse = await axios.post(`https://dentalapi.varianceinfotech.com/api/LocationConfiguration/refreshtoken`, payload);
       
-      if (refreshResponse.data?.isSuccess && refreshResponse.data?.result?.ghlToken) {
+      if (refreshResponse.data?.isSuccess && (refreshResponse.data?.result?.nexhealthToken || refreshResponse.data?.result?.ghlToken)) {
         const config = refreshResponse.data.result;
-        if (config && config.providerToken) {
-          latestToken = config.providerToken;
+        if (config && config.nexhealthToken) {
+          latestToken = config.nexhealthToken;
         }
         return config;
       }
@@ -56,8 +68,8 @@ export const fetchConfigWithRetry = async (locationId: string) => {
         throw new Error('Failed to fetch location config even after refresh');
       }
       const config = configRetry.data.result;
-      if (config && config.providerToken) {
-        latestToken = config.providerToken;
+      if (config && config.nexhealthToken) {
+        latestToken = config.nexhealthToken;
       }
       return config;
     } catch (refreshError) {
@@ -67,16 +79,7 @@ export const fetchConfigWithRetry = async (locationId: string) => {
 };
 
 // --- GLOBAL AXIOS INTERCEPTORS ---
-
-// Request Interceptor: Automatically inject the latest token if we have one
-axios.interceptors.request.use((config) => {
-  if (latestToken && config.headers && config.headers.Authorization) {
-    // Only override if it's already an Authorization header, to avoid breaking other APIs
-    config.headers.Authorization = `Bearer ${latestToken}`;
-  }
-  return config;
-}, (error) => Promise.reject(error));
-
+// Removed overly aggressive request interceptor to prevent overwriting tokens
 let isRefreshing = false;
 let failedQueue: Array<{ resolve: (value?: unknown) => void, reject: (reason?: any) => void }> = [];
 
@@ -118,15 +121,20 @@ axios.interceptors.response.use(
         console.warn('[Axios Interceptor] 401 detected. Refreshing token automatically...');
         const freshConfig = await forceRefreshToken(activeLocationId);
         
-        if (freshConfig && freshConfig.providerToken) {
-          latestToken = freshConfig.providerToken;
-          axios.defaults.headers.common['Authorization'] = 'Bearer ' + latestToken;
-          originalRequest.headers.Authorization = 'Bearer ' + latestToken;
+        if (freshConfig && (freshConfig.nexhealthToken || freshConfig.ghlToken)) {
+          latestToken = freshConfig.nexhealthToken; // Keep default for backward compat
+
+          const isGhlTarget = originalRequest?.url?.includes('leadconnectorhq.com');
+          const targetToken = isGhlTarget ? freshConfig.ghlToken : freshConfig.nexhealthToken;
           
-          processQueue(null, latestToken);
+          if (targetToken) {
+            originalRequest.headers.Authorization = 'Bearer ' + targetToken;
+          }
+          
+          processQueue(null, targetToken);
           return axios(originalRequest);
         } else {
-          throw new Error('Refresh token did not return a new providerToken');
+          throw new Error('Refresh token did not return a new nexhealthToken');
         }
       } catch (err) {
         processQueue(err, null);

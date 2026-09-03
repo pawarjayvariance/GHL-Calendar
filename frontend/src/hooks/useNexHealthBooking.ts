@@ -91,7 +91,7 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
         },
         {
           headers: {
-            Authorization: `Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJhdXRoQ2xhc3MiOiJMb2NhdGlvbiIsImF1dGhDbGFzc0lkIjoiWThQWHIzWFlCdEtrNmN6SmZ4Wk8iLCJzb3VyY2UiOiJJTlRFR1JBVElPTiIsInNvdXJjZUlkIjoiNjgzNjlhMzM0ZjBiOTQyNmU2NjU4MDA1LW1iN2phZzRzIiwiY2hhbm5lbCI6Ik9BVVRIIiwicHJpbWFyeUF1dGhDbGFzc0lkIjoiWThQWHIzWFlCdEtrNmN6SmZ4Wk8iLCJvYXV0aE1ldGEiOnsic2NvcGVzIjpbIm9hdXRoLndyaXRlIiwib2F1dGgucmVhZG9ubHkiLCJjb250YWN0cy5yZWFkb25seSIsImNvbnRhY3RzLndyaXRlIiwidXNlcnMucmVhZG9ubHkiLCJ1c2Vycy53cml0ZSIsImxvY2F0aW9ucy5yZWFkb25seSIsImxvY2F0aW9ucy9jdXN0b21GaWVsZHMucmVhZG9ubHkiLCJsb2NhdGlvbnMvY3VzdG9tRmllbGRzLndyaXRlIiwiY29tcGFuaWVzLnJlYWRvbmx5IiwiY3VzdG9tLW1lbnUtbGluay5yZWFkb25seSIsImN1c3RvbS1tZW51LWxpbmsud3JpdGUiLCJtYXJrZXRwbGFjZS1pbnN0YWxsZXItZGV0YWlscy5yZWFkb25seSIsIm9iamVjdHMvc2NoZW1hLnJlYWRvbmx5Iiwib2JqZWN0cy9zY2hlbWEud3JpdGUiLCJvYmplY3RzL3JlY29yZC5yZWFkb25seSIsIm9iamVjdHMvcmVjb3JkLndyaXRlIiwib3Bwb3J0dW5pdGllcy5yZWFkb25seSIsIm9wcG9ydHVuaXRpZXMud3JpdGUiLCJhc3NvY2lhdGlvbnMud3JpdGUiLCJhc3NvY2lhdGlvbnMucmVhZG9ubHkiLCJhc3NvY2lhdGlvbnMvcmVsYXRpb24ucmVhZG9ubHkiLCJhc3NvY2lhdGlvbnMvcmVsYXRpb24ud3JpdGUiLCJjYWxlbmRhcnMucmVhZG9ubHkiLCJjYWxlbmRhcnMud3JpdGUiLCJjYWxlbmRhcnMvZXZlbnRzLnJlYWRvbmx5IiwiY2FsZW5kYXJzL2V2ZW50cy53cml0ZSIsImNhbGVuZGFycy9ncm91cHMucmVhZG9ubHkiLCJjYWxlbmRhcnMvZ3JvdXBzLndyaXRlIiwiY2FsZW5kYXJzL3Jlc291cmNlcy5yZWFkb25seSIsImNhbGVuZGFycy9yZXNvdXJjZXMud3JpdGUiXSwiY2xpZW50IjoiNjgzNjlhMzM0ZjBiOTQyNmU2NjU4MDA1IiwidmVyc2lvbklkIjoiNjlkZTBlNTgyMjdhZWRiYzllY2ViYTJiIiwiY2xpZW50S2V5IjoiNjgzNjlhMzM0ZjBiOTQyNmU2NjU4MDA1LW1iN2phZzRzIn0sImlhdCI6MTc4ODI2MjYwMy40NzQsImV4cCI6MTc4ODM0OTAwMy40NzR9.vgbAZF3fEOU08YIe9TpiNTrcAKahh82aJsrXSI1XSUcZX9Dw1Adnv1QSVmpOeot-dNTHMkrJnEucRgqjYhslaHlxVFGjYR6GfkZQCeA1bX8Y0KwQpIVQ5C5h1wbD0Ufh0L1JyXrBkKj4uG4Mnuny6rOV3oL0zVaU3V28B3YI2KqM1r3p8xFwgPDMroOvIPc4gI7D19Q-c9rCNZIYmJeGE-4TAofBehKZ7EMRz-T1Ncq1f5PWxclVTwA9VqJNyBFKFSW3Ah4P7sdT2KJfKjB8JCaDlO08vLWp3eTSocYP-zeeSm9p2oek_fZDoQVj8o8bJuO31MjqMT146NBm1-bTR2Ahzte4oQ8GWT1U0yKkvWO_IpiCxj_66wGxeMYVXyEP_HCy0MK5i7OuWxFk45hpui22pu-X3Qsrkzm4ZDSgAOUy9dne3puQR_RCH_z0pPLlVsmnHxwKYPDk_l80kuzQvqG-w0VrRhy-LYd6kYyAY8f-aYz2ovpD8oGFLJheJKXHDnwTcbEzhoNz5N6YrXaDrwbd4GnuYcV2i_6N3sHgI4iToeD3NbQZjZT6l78iG0EwcYkUVzZp1gmD1MYqJJ8MH_icZBn0EChqyEAYTRWDbIiATeDXy8VlRSy1BKii-qU74gWH61h0dIq4yofNdqAwAyJhR4T0JNaX6yo6SOcv58g`,
+            Authorization: `Bearer ${config?.ghlToken}`,
             Version: '2021-07-28',
             'Content-Type': 'application/json'
           }
@@ -116,7 +116,7 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
         providerIds.push(config.providerCalendarMappings[0].pmsOperatorId);
       }
 
-      const ghlToken = config?.providerToken || 'YOUR_HARDCODED_GHL_TOKEN';
+      const ghlToken = config?.ghlToken;
       const targetTimestamp = new Date(startUTCISO).getTime();
       let booked = false;
 
@@ -171,7 +171,7 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
             },
             {
               headers: {
-                Authorization: `Bearer ${ghlToken}`,
+                Authorization: `Bearer ${config?.ghlToken}`,
                 Version: '2021-07-28',
                 'Content-Type': 'application/json'
               }
