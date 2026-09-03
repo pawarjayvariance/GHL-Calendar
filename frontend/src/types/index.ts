@@ -3,6 +3,8 @@ export interface Slot {
   display: string;
   utcTime: string;
   count: number;
+  providerIds?: string[];
+  providerId?: string; // Kept for backwards compatibility
 }
 
 export type ViewState = 'calendar' | 'form' | 'success';

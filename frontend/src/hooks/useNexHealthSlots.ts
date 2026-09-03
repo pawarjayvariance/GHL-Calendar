@@ -94,20 +94,9 @@ export function useNexHealthSlots(config: LocationConfig | null) {
 
     try {
       const now = new Date();
-
-
-
-
       const year = targetYear;
       const monthStr = String(targetMonth + 1).padStart(2, '0');
       const dayStr = String(targetDay).padStart(2, '0');
-      
-
-      
-
-      
-
-
       const slotMap: Record<string, { count: number; providerIds: string[] }> = {};
       
       if (config.availabilityProvider === 'GHL') {
@@ -180,7 +169,8 @@ export function useNexHealthSlots(config: LocationConfig | null) {
             display: formatSlotTime(iso, timezone, is24HourFormat),
             utcTime: formatUTCTime(iso),
             count: meta.count || 1,
-            providerId: meta.providerIds[0] // Attach the first available provider from the waterfall
+            providerIds: meta.providerIds, // Keep all available providers for waterfall booking
+            providerId: meta.providerIds[0] // Kept for backwards compatibility
           };
         })
         .filter(Boolean)

@@ -114,7 +114,6 @@ export function NexHealthBookingFlow({ locationId, config }: NexHealthBookingFlo
             <BookingForm
               selectedSlot={slotsHook.selectedSlot}
               formId={bookingHook.formId}
-              mappedGhlCalendarId={bookingHook.mappedGhlCalendarId}
               submitting={bookingHook.submitting}
               errorMsg={bookingHook.errorMsg}
               submitBooking={bookingHook.submitBooking}

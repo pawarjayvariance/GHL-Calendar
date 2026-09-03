@@ -107,28 +107,85 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
       const startUTCISO = startTimeUTC;
       const endUTCISO = new Date(new Date(startUTCISO).getTime() + 30 * 60 * 1000).toISOString();
 
-      // Step 2: Book the Appointment in GHL natively
-      const bookRes = await axios.post(
-        'https://services.leadconnectorhq.com/calendars/events/appointments',
-        {
-          calendarId: targetGhlCalendarId,
-          locationId: config?.ghlLocationId,
-          contactId: contactId,
-          startTime: startUTCISO,
-          endTime: endUTCISO,
-          title: finalName || "Direct Booking",
-          appointmentStatus: "confirmed"
-        },
-        {
-          headers: {
-            Authorization: `Bearer YOUR_HARDCODED_GHL_TOKEN`,
-            Version: '2021-07-28',
-            'Content-Type': 'application/json'
-          }
-        }
-      );
+      // Determine provider IDs to iterate over (waterfall)
+      const providerIds = [...(activeSlot.providerIds || [])];
+      if (providerIds.length === 0 && activeSlot.providerId) {
+        providerIds.push(activeSlot.providerId);
+      }
+      if (providerIds.length === 0 && config?.providerCalendarMappings?.length > 0) {
+        providerIds.push(config.providerCalendarMappings[0].pmsOperatorId);
+      }
 
-      if (!bookRes.data) {
+      const ghlToken = config?.providerToken || 'YOUR_HARDCODED_GHL_TOKEN';
+      const targetTimestamp = new Date(startUTCISO).getTime();
+      let booked = false;
+
+      // Step 2: Book the Appointment in GHL natively (Waterfall)
+      for (const pmsOperatorId of providerIds) {
+        const matchedCalendarMapping = config?.providerCalendarMappings?.find((mappingObj: any) => mappingObj.pmsOperatorId === pmsOperatorId);
+        const targetGhlCalendarId = matchedCalendarMapping?.ghlCalendarId;
+        
+        if (!targetGhlCalendarId) continue;
+
+        try {
+          // Check availability first
+          const freeSlotsRes = await axios.get(
+            `https://services.leadconnectorhq.com/calendars/${targetGhlCalendarId}/free-slots`,
+            {
+              params: {
+                startDate: targetTimestamp,
+                endDate: targetTimestamp + 60 * 60 * 1000,
+                timezone: "UTC"
+              },
+              headers: {
+                Authorization: `Bearer ${ghlToken}`,
+                Version: '2021-07-28'
+              }
+            }
+          );
+
+          let isAvailable = false;
+          Object.values(freeSlotsRes.data || {}).forEach((d: any) => {
+            if (Array.isArray(d.slots)) {
+              d.slots.forEach((slot: string) => {
+                if (new Date(slot).getTime() === targetTimestamp) {
+                  isAvailable = true;
+                }
+              });
+            }
+          });
+
+          if (!isAvailable) continue; // Try next provider
+
+          // Book the appointment
+          const bookRes = await axios.post(
+            'https://services.leadconnectorhq.com/calendars/events/appointments',
+            {
+              calendarId: targetGhlCalendarId,
+              locationId: config?.ghlLocationId,
+              contactId: contactId,
+              startTime: startUTCISO,
+              endTime: endUTCISO,
+              title: finalName || "Direct Booking",
+              appointmentStatus: "confirmed"
+            },
+            {
+              headers: {
+                Authorization: `Bearer ${ghlToken}`,
+                Version: '2021-07-28',
+                'Content-Type': 'application/json'
+              }
+            }
+          );
+
+          booked = true;
+          break; // Stop once booked
+        } catch (err) {
+          console.error(`Error booking on calendar ${targetGhlCalendarId}`, err);
+        }
+      }
+
+      if (!booked) {
         throw new Error("Unfortunately, this time slot was just booked by someone else. Please go back and choose a different time.");
       }
 
@@ -142,9 +199,8 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
     }
   };
 
-  const selectedDoctorId = selectedSlot?.providerId || (config?.providerCalendarMappings[0]?.pmsOperatorId);
-  const matchedCalendarMapping = config?.providerCalendarMappings.find((mappingObj: any) => mappingObj.pmsOperatorId === selectedDoctorId);
-  const mappedGhlCalendarId = matchedCalendarMapping?.ghlCalendarId || '';
+  // We no longer return a static mappedGhlCalendarId since it's evaluated at booking time
+  const mappedGhlCalendarId = '';
 
   return {
     view,
