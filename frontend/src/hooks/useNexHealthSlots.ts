@@ -96,7 +96,7 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
       const year = targetYear;
       const monthStr = String(targetMonth + 1).padStart(2, '0');
       const dayStr = String(targetDay).padStart(2, '0');
-      const slotMap: Record<string, { count: number; providerIds: string[] }> = {};
+      const slotMap: Record<string, { count: number; providerIds: string[]; operatoryIds: string[] }> = {};
       
       if (config.availabilityProvider === 'GHL') {
         // TODO: Implement GHL Slot Fetching
