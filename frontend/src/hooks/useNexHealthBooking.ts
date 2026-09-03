@@ -44,7 +44,18 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
       e.preventDefault();
     }
     
-    const activeSlot = overrideSlot || selectedSlot;
+    let activeSlot = overrideSlot || selectedSlot;
+    
+    // Fallback to localStorage if state was lost (e.g., page refresh)
+    if (!activeSlot) {
+      const stored = localStorage.getItem('pending_ghl_slot');
+      if (stored) {
+        try {
+          activeSlot = JSON.parse(stored);
+        } catch (e) {}
+      }
+    }
+
     if (!activeSlot) return;
 
     setSubmitting(true);
@@ -105,13 +116,13 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
       const startUTCISO = startTimeUTC;
       const endUTCISO = new Date(new Date(startUTCISO).getTime() + 30 * 60 * 1000).toISOString();
 
-      // Determine provider IDs to iterate over (waterfall)
-      const providerIds = [...(activeSlot.providerIds || [])];
-      if (providerIds.length === 0 && activeSlot.providerId) {
-        providerIds.push(activeSlot.providerId);
+      // Determine all possible IDs (providers + operatories) to iterate over (waterfall)
+      const possibleIds = [...(activeSlot.providerIds || []), ...(activeSlot.operatoryIds || [])];
+      if (possibleIds.length === 0 && activeSlot.providerId) {
+        possibleIds.push(activeSlot.providerId);
       }
-      if (providerIds.length === 0 && config?.providerCalendarMappings?.length > 0) {
-        providerIds.push(config.providerCalendarMappings[0].pmsOperatorId);
+      if (possibleIds.length === 0 && config?.providerCalendarMappings?.length > 0) {
+        possibleIds.push(config.providerCalendarMappings[0].pmsOperatorId);
       }
 
       const ghlToken = config?.ghlToken;
@@ -119,11 +130,18 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
       let booked = false;
 
       // Step 2: Book the Appointment in GHL natively (Waterfall)
-      for (const pmsOperatorId of providerIds) {
-        const matchedCalendarMapping = config?.providerCalendarMappings?.find((mappingObj: any) => mappingObj.pmsOperatorId === pmsOperatorId);
+      let checkedCalendars = 0;
+      for (const pmsOperatorId of possibleIds) {
+        // Using loose equality (==) in case pmsOperatorId is a number from the API but a string in config
+        const matchedCalendarMapping = config?.providerCalendarMappings?.find((mappingObj: any) => mappingObj.pmsOperatorId == pmsOperatorId);
         const targetGhlCalendarId = matchedCalendarMapping?.ghlCalendarId;
         
-        if (!targetGhlCalendarId) continue;
+        if (!targetGhlCalendarId) {
+          console.warn(`[Mapping Missing] No GHL Calendar ID mapped for NexHealth provider: ${pmsOperatorId}`);
+          continue;
+        }
+        
+        checkedCalendars++;
 
         try {
           // Check availability first
@@ -184,6 +202,9 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
       }
 
       if (!booked) {
+        if (checkedCalendars === 0) {
+           throw new Error("Configuration Error: No GoHighLevel Calendars are mapped to this NexHealth provider. Please check your backend configuration.");
+        }
         throw new Error("Unfortunately, this time slot was just booked by someone else. Please go back and choose a different time.");
       }
 
@@ -191,7 +212,7 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
       onSuccess();
     } catch (error: any) {
       console.error('[Booking Error]', error);
-      setErrorMsg('We couldn\'t complete your booking right now. Please try again.');
+      setErrorMsg(error.message || 'We couldn\'t complete your booking right now. Please try again.');
     } finally {
       setSubmitting(false);
     }

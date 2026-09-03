@@ -137,12 +137,16 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
                   if (locationData.slots && Array.isArray(locationData.slots)) {
                     locationData.slots.forEach((slot: any) => {
                       const slotIso = slot.time;
+                      const opId = slot.operatory_id || slot.operatoryId;
                       if (typeof slotIso === 'string') {
                         if (!slotMap[slotIso]) {
-                          slotMap[slotIso] = { count: 0, providerIds: [] };
+                          slotMap[slotIso] = { count: 0, providerIds: [], operatoryIds: [] };
                         }
                         slotMap[slotIso].count++;
                         slotMap[slotIso].providerIds.push(providerId);
+                        if (opId) {
+                          slotMap[slotIso].operatoryIds.push(String(opId));
+                        }
                       }
                     });
                   }
@@ -166,6 +170,7 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
             utcTime: formatUTCTime(iso),
             count: meta.count || 1,
             providerIds: meta.providerIds, // Keep all available providers for waterfall booking
+            operatoryIds: meta.operatoryIds, // Keep available operatories
             providerId: meta.providerIds[0] // Kept for backwards compatibility
           };
         })

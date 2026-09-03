@@ -4,6 +4,7 @@ export interface Slot {
   utcTime: string;
   count: number;
   providerIds?: string[];
+  operatoryIds?: string[];
   providerId?: string; // Kept for backwards compatibility
 }
 
