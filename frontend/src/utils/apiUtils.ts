@@ -3,16 +3,14 @@ import type { LocationConfig, GHLResponse } from '../types/config';
 
 // Fetches the location configuration (like GHL Token and target calendars).
 // Implements a retry mechanism: if the initial fetch fails, it attempts to get a refresh token first.
-let activeLocationId = '';
-let activeAvailabilityProvider = '';
 
 // Force refreshes the token and returns the new config data.
-export const forceRefreshToken = async (locationId: string): Promise<LocationConfig> => {
+export const forceRefreshToken = async (locationId: string, availabilityProvider: string): Promise<LocationConfig> => {
   const baseUrl = 'https://dentalapi.varianceinfotech.com';
   try {
     const payload = {
       ghlLocationId: locationId,
-      availabilityProvider: activeAvailabilityProvider || 'NexHealth'
+      availabilityProvider: availabilityProvider || 'NexHealth'
     };
   
     const refreshResponse = await axios.post<GHLResponse>(`${baseUrl}/api/LocationConfiguration/refreshtoken`, payload);
@@ -35,36 +33,19 @@ export const forceRefreshToken = async (locationId: string): Promise<LocationCon
 };
 
 export const fetchConfigWithRetry = async (locationId: string): Promise<LocationConfig> => {
-  activeLocationId = locationId;
   const baseUrl = 'https://dentalapi.varianceinfotech.com';
   try {
     const response = await axios.get<GHLResponse>(`${baseUrl}/api/LocationConfiguration/locationconfig?locationId=${locationId}`);
     if (!response.data?.isSuccess || !response.data?.result) {
       throw new Error('Config API returned false success');
     }
-    const config = response.data.result;
-    if (config && config.availabilityProvider) {
-      activeAvailabilityProvider = config.availabilityProvider;
-    }
-    return config;
+    return response.data.result;
   } catch (error) {
     console.warn("locationconfig API failed, attempting to refresh token...");
     try {
-      const payload = {
-        ghlLocationId: locationId,
-        availabilityProvider: activeAvailabilityProvider || 'NexHealth'
-      };
-      const refreshResponse = await axios.post<GHLResponse>(`${baseUrl}/api/LocationConfiguration/refreshtoken`, payload);
-      
-      if (refreshResponse.data?.isSuccess && (refreshResponse.data?.result?.nexhealthToken || refreshResponse.data?.result?.ghlToken)) {
-        return refreshResponse.data.result;
-      }
-      
-      const configRetry = await axios.get<GHLResponse>(`${baseUrl}/api/LocationConfiguration/locationconfig?locationId=${locationId}`);
-      if (!configRetry.data?.isSuccess || !configRetry.data?.result) {
-        throw new Error('Failed to fetch location config even after refresh');
-      }
-      return configRetry.data.result;
+      // In this specific flow, we don't know the provider yet since we are fetching it. We default to NexHealth as originally designed.
+      const refreshResponse = await forceRefreshToken(locationId, 'NexHealth');
+      return refreshResponse;
     } catch (refreshError) {
       throw refreshError;
     }
@@ -72,8 +53,6 @@ export const fetchConfigWithRetry = async (locationId: string): Promise<Location
 };
 
 // --- GLOBAL AXIOS INTERCEPTORS ---
-// Note: This still uses global state (activeLocationId) for retries, which should be refactored 
-// in a future pass to attach context directly to the Axios request instance.
 let isRefreshing = false;
 let failedQueue: Array<{ resolve: (value?: unknown) => void, reject: (reason?: unknown) => void }> = [];
 
@@ -92,12 +71,18 @@ const processQueue = (error: unknown, token: string | null = null) => {
 axios.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const originalRequest = error.config;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const originalRequest = error.config as any;
+    
+    // Extract context that was injected at the request site
+    const locationContext = originalRequest?.locationContext;
+    const locationId = locationContext?.locationId;
+    const availabilityProvider = locationContext?.provider || 'NexHealth';
     
     // We only care about 401s for specific domains that use the token
     const isTargetDomain = originalRequest?.url?.includes('leadconnectorhq.com') || originalRequest?.url?.includes('nexhealth.info');
 
-    if (error.response?.status === 401 && !originalRequest._retry && isTargetDomain && activeLocationId) {
+    if (error.response?.status === 401 && !originalRequest._retry && isTargetDomain && locationId) {
       if (isRefreshing) {
         // If already refreshing, put this request in a queue
         return new Promise(function(resolve, reject) {
@@ -113,7 +98,7 @@ axios.interceptors.response.use(
 
       try {
         console.warn('[Axios Interceptor] 401 detected. Refreshing token automatically...');
-        const freshConfig = await forceRefreshToken(activeLocationId);
+        const freshConfig = await forceRefreshToken(locationId, availabilityProvider);
         
         if (freshConfig && (freshConfig.nexhealthToken || freshConfig.ghlToken)) {
           const isGhlTarget = originalRequest?.url?.includes('leadconnectorhq.com');

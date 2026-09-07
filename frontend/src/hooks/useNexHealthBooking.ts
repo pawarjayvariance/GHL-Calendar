@@ -101,7 +101,9 @@ export function useNexHealthBooking(selectedSlot: Slot | null, config: LocationC
             Authorization: `Bearer ${config?.ghlToken}`,
             Version: '2021-07-28',
             'Content-Type': 'application/json'
-          }
+          },
+          // @ts-ignore
+          locationContext: { locationId: config?.ghlLocationId, provider: config?.availabilityProvider }
         }
       );
       
@@ -160,7 +162,9 @@ export function useNexHealthBooking(selectedSlot: Slot | null, config: LocationC
               headers: {
                 Authorization: `Bearer ${ghlToken}`,
                 Version: '2021-07-28'
-              }
+              },
+              // @ts-ignore
+              locationContext: { locationId: config?.ghlLocationId, provider: config?.availabilityProvider }
             }
           );
 
@@ -207,7 +211,9 @@ export function useNexHealthBooking(selectedSlot: Slot | null, config: LocationC
                 Authorization: `Bearer ${config?.ghlToken}`,
                 Version: '2021-07-28',
                 'Content-Type': 'application/json'
-              }
+              },
+              // @ts-ignore
+              locationContext: { locationId: config?.ghlLocationId, provider: config?.availabilityProvider }
             }
           );
 

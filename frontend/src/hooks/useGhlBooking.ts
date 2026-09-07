@@ -88,7 +88,9 @@ export function useGhlBooking(selectedSlot: Slot | null, locationId: string, con
             Authorization: `Bearer ${ghlToken}`,
             Version: '2021-07-28',
             'Content-Type': 'application/json'
-          }
+          },
+          // @ts-ignore
+          locationContext: { locationId, provider: config.availabilityProvider }
         }
       );
       
@@ -123,7 +125,9 @@ export function useGhlBooking(selectedSlot: Slot | null, locationId: string, con
               headers: {
                 Authorization: `Bearer ${ghlToken}`,
                 Version: '2021-07-28'
-              }
+              },
+              // @ts-ignore
+              locationContext: { locationId, provider: config.availabilityProvider }
             }
           );
 
@@ -170,7 +174,9 @@ export function useGhlBooking(selectedSlot: Slot | null, locationId: string, con
                 Authorization: `Bearer ${ghlToken}`,
                 Version: '2021-07-28',
                 'Content-Type': 'application/json'
-              }
+              },
+              // @ts-ignore
+              locationContext: { locationId, provider: config.availabilityProvider }
             }
           );
 

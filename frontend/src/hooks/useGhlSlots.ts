@@ -105,7 +105,9 @@ export function useGhlSlots(config: LocationConfig, locationId: string) {
               headers: {
                 Authorization: `Bearer ${ghlToken}`,
                 Version: '2021-07-28'
-              }
+              },
+              // @ts-ignore
+              locationContext: { locationId, provider: config.availabilityProvider }
             });
 
             const datesObj = response.data;

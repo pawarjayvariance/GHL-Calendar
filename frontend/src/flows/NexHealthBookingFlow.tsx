@@ -1,10 +1,6 @@
-import { CalendarGrid } from '../components/CalendarGrid';
-import { SlotList } from '../components/SlotList';
-import { BookingForm } from '../components/BookingForm';
-import { SuccessView } from '../components/SuccessView';
 import { useNexHealthSlots } from '../hooks/useNexHealthSlots';
 import { useNexHealthBooking } from '../hooks/useNexHealthBooking';
-import { getTimezoneAbbr } from '../utils/dateUtils';
+import { BookingFlowLayout } from '../components/BookingFlowLayout';
 import { useEffect } from 'react';
 import type { LocationConfig } from '../types/config';
 
@@ -82,79 +78,5 @@ export function NexHealthBookingFlow({ locationId, config }: NexHealthBookingFlo
     }
   }, [locationId]);
 
-  return (
-    <div className="grid grid-cols-1 min-h-[500px]">
-      <div className="p-5 sm:p-6 lg:p-8 bg-white relative">
-        {bookingHook.view === 'calendar' && (
-          <div className="animate-fade-in duration-500 h-full flex flex-col">
-            <h2 className="text-[28px] font-bold text-gray-900 mb-8 tracking-tight">Select a Date & Time</h2>
-            <div className="flex flex-col lg:flex-row w-full flex-1 gap-8">
-              <div className="transition-all duration-500 ease-in-out w-full lg:w-[55%]">
-                <CalendarGrid
-                  currentMonth={slotsHook.currentMonth}
-                  currentYear={slotsHook.currentYear}
-                  selectedDate={slotsHook.selectedDate}
-                  blankDays={slotsHook.blankDays}
-                  daysInMonth={slotsHook.daysInMonth}
-                  changeMonth={slotsHook.changeMonth}
-                  selectDate={slotsHook.selectDate}
-                  isPastDate={slotsHook.isPastDate}
-                  isToday={slotsHook.isToday}
-                  selectedTimezone={slotsHook.selectedTimezone}
-                  onTimezoneChange={slotsHook.handleTimezoneChange}
-                  is24HourFormat={slotsHook.is24HourFormat}
-                />
-              </div>
-              
-              <div className="transition-all duration-500 ease-in-out overflow-hidden relative w-full lg:w-[45%] opacity-100 transform translate-x-0">
-                <div className="h-[450px] lg:h-[480px] w-full">
-                  <SlotList
-                    selectedDate={slotsHook.selectedDate}
-                    loading={slotsHook.loading}
-                    slots={slotsHook.slots}
-                    selectedSlot={slotsHook.selectedSlot}
-                    selectSlot={slotsHook.setSelectedSlot}
-                    goToForm={bookingHook.goToForm}
-                    is24HourFormat={slotsHook.is24HourFormat}
-                    selectedTimezone={slotsHook.selectedTimezone}
-                    slotError={slotsHook.slotError}
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {bookingHook.view === 'form' && (
-          <div className="h-full flex flex-col justify-center max-w-lg mx-auto w-full animate-slide-up">
-            <BookingForm
-              selectedSlot={slotsHook.selectedSlot}
-              formId={bookingHook.formId}
-              submitting={bookingHook.submitting}
-              errorMsg={bookingHook.errorMsg}
-              submitBooking={bookingHook.submitBooking}
-              onGoBack={() => {
-                bookingHook.resetBooking();
-                slotsHook.setSelectedSlot(null);
-              }}
-            />
-          </div>
-        )}
-
-        {bookingHook.view === 'success' && (
-          <div className="animate-slide-up">
-            <SuccessView
-              selectedSlot={slotsHook.selectedSlot}
-              timezoneAbbr={getTimezoneAbbr(slotsHook.selectedTimezone)}
-              email={bookingHook.bookedEmail}
-              resetBooking={() => {
-                bookingHook.resetBooking();
-                slotsHook.setSelectedSlot(null);
-              }}
-            />
-          </div>
-        )}
-      </div>
-    </div>
-  );
+  return <BookingFlowLayout slotsHook={slotsHook} bookingHook={bookingHook} />;
 }

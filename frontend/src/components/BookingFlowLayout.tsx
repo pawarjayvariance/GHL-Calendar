@@ -1,0 +1,120 @@
+import { CalendarGrid } from './CalendarGrid';
+import { SlotList } from './SlotList';
+import { BookingForm } from './BookingForm';
+import { SuccessView } from './SuccessView';
+import { getTimezoneAbbr } from '../utils/dateUtils';
+import type { Slot } from '../types';
+
+interface BookingFlowLayoutProps {
+  slotsHook: {
+    currentMonth: number;
+    currentYear: number;
+    selectedDate: { day: number; month: number; year: number } | null;
+    blankDays: number[];
+    daysInMonth: number[];
+    changeMonth: (offset: number) => void;
+    selectDate: (day: number) => void;
+    isPastDate: (day: number) => boolean;
+    isToday: (day: number) => boolean;
+    selectedTimezone: string;
+    handleTimezoneChange: (tz: string) => void;
+    is24HourFormat: boolean;
+    loading: boolean;
+    slots: Slot[];
+    selectedSlot: Slot | null;
+    setSelectedSlot: (slot: Slot | null) => void;
+    slotError: string;
+  };
+  bookingHook: {
+    view: 'calendar' | 'form' | 'success';
+    setView: (view: 'calendar' | 'form' | 'success') => void;
+    submitting: boolean;
+    errorMsg: string;
+    setErrorMsg: (msg: string) => void;
+    goToForm: () => void;
+    resetBooking: () => void;
+    submitBooking: (e?: React.FormEvent, overrideData?: { name: string; email: string; phone: string }, overrideSlot?: Slot | null) => void;
+    formId: string;
+    bookedEmail: string;
+    mappedGhlCalendarId?: string;
+  };
+}
+
+export function BookingFlowLayout({ slotsHook, bookingHook }: BookingFlowLayoutProps) {
+  return (
+    <div className="grid grid-cols-1 min-h-[500px]">
+      <div className="p-5 sm:p-6 lg:p-8 bg-white relative">
+        {bookingHook.view === 'calendar' && (
+          <div className="animate-fade-in duration-500 h-full flex flex-col">
+            <h2 className="text-[28px] font-bold text-gray-900 mb-8 tracking-tight">Select a Date & Time</h2>
+            <div className="flex flex-col lg:flex-row w-full flex-1 gap-8">
+              <div className="transition-all duration-500 ease-in-out w-full lg:w-[55%]">
+                <CalendarGrid
+                  currentMonth={slotsHook.currentMonth}
+                  currentYear={slotsHook.currentYear}
+                  selectedDate={slotsHook.selectedDate}
+                  blankDays={slotsHook.blankDays}
+                  daysInMonth={slotsHook.daysInMonth}
+                  changeMonth={slotsHook.changeMonth}
+                  selectDate={slotsHook.selectDate}
+                  isPastDate={slotsHook.isPastDate}
+                  isToday={slotsHook.isToday}
+                  selectedTimezone={slotsHook.selectedTimezone}
+                  onTimezoneChange={slotsHook.handleTimezoneChange}
+                  is24HourFormat={slotsHook.is24HourFormat}
+                />
+              </div>
+              
+              <div className="transition-all duration-500 ease-in-out overflow-hidden relative w-full lg:w-[45%] opacity-100 transform translate-x-0">
+                <div className="h-[450px] lg:h-[480px] w-full">
+                  <SlotList
+                    selectedDate={slotsHook.selectedDate}
+                    loading={slotsHook.loading}
+                    slots={slotsHook.slots}
+                    selectedSlot={slotsHook.selectedSlot}
+                    selectSlot={slotsHook.setSelectedSlot}
+                    goToForm={bookingHook.goToForm}
+                    is24HourFormat={slotsHook.is24HourFormat}
+                    selectedTimezone={slotsHook.selectedTimezone}
+                    slotError={slotsHook.slotError}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {bookingHook.view === 'form' && (
+          <div className="h-full flex flex-col justify-center max-w-lg mx-auto w-full animate-slide-up">
+            <BookingForm
+              selectedSlot={slotsHook.selectedSlot}
+              formId={bookingHook.formId}
+              mappedGhlCalendarId={bookingHook.mappedGhlCalendarId}
+              submitting={bookingHook.submitting}
+              errorMsg={bookingHook.errorMsg}
+              submitBooking={bookingHook.submitBooking}
+              onGoBack={() => {
+                bookingHook.resetBooking();
+                slotsHook.setSelectedSlot(null);
+              }}
+            />
+          </div>
+        )}
+
+        {bookingHook.view === 'success' && (
+          <div className="animate-slide-up">
+            <SuccessView
+              selectedSlot={slotsHook.selectedSlot}
+              timezoneAbbr={getTimezoneAbbr(slotsHook.selectedTimezone)}
+              email={bookingHook.bookedEmail}
+              resetBooking={() => {
+                bookingHook.resetBooking();
+                slotsHook.setSelectedSlot(null);
+              }}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

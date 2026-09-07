@@ -94,7 +94,9 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
                   Authorization: authToken,
                   Accept: 'application/json',
                   'Nex-Api-Version': 'v3.0.0'
-                }
+                },
+                // @ts-ignore
+                locationContext: { locationId: config.ghlLocationId, provider: config.availabilityProvider }
               });
 
               const data = response.data?.data || response.data || [];
