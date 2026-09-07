@@ -73,10 +73,13 @@ export const BookingForm: React.FC<BookingFormProps> = ({
             let name = formData.name || formData.first_name || formData.fullName || formData['contact.name'] || formData['contact.first_name'] || 'Guest';
 
             if (!email && Array.isArray(formData.formElements)) {
+               // eslint-disable-next-line @typescript-eslint/no-explicit-any
                const emailField = formData.formElements.find((f: any) => f.name === 'email' || f.type === 'email');
                if (emailField) email = emailField.value;
             }
 
+            // Securely store PII in session storage to avoid exposing it in redirect URLs
+            sessionStorage.setItem('pending_ghl_contact', JSON.stringify({ name, email, phone }));
 
             submitBooking(undefined, { name, email, phone });
           }

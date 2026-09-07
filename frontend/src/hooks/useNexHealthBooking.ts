@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import axios from 'axios';
-import type { Slot, ViewState } from '../types';
-export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: () => void) {
+import type { Slot, GHLContactResponse } from '../types';
+import type { LocationConfig } from '../types/config';
+
+export function useNexHealthBooking(selectedSlot: Slot | null, config: LocationConfig, onSuccess: () => void) {
   const [submitting, setSubmitting] = useState(false);
   const [bookedEmail, setBookedEmail] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
-  const [view, setView] = useState<ViewState>('calendar');
-  const [formId, setFormId] = useState<string>(''); // No default for production
+  const [view, setView] = useState<'calendar' | 'form' | 'success'>('calendar');
+  const [formId, setFormId] = useState<string>('');
 
-  // Transitions the view from calendar to the booking form.
-  // Fetches the dynamically configured form ID from the backend.
-  const goToForm = async () => {
+  const goToForm = () => {
     if (!selectedSlot) return;
     
     setErrorMsg('');
@@ -33,8 +33,6 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
     setErrorMsg('');
   };
 
-  // Submits the final booking to GoHighLevel API.
-  // Can be called via form submission event or directly with override data.
   const submitBooking = async (
     e?: React.FormEvent,
     overrideData?: { name: string; email: string; phone: string },
@@ -75,7 +73,7 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
         startTimeUTC = new Date(startTimeUTC).toISOString().replace(/\.\d{3}Z$/, 'Z');
       }
 
-
+      const baseUrl = 'https://services.leadconnectorhq.com';
 
       let fName = finalName;
       let lName = "";
@@ -87,9 +85,9 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
         }
       }
 
-      // Step 1: Upsert Contact in GHL
-      const contactRes = await axios.post(
-        'https://services.leadconnectorhq.com/contacts/upsert',
+      // 1. Upsert Contact in GHL before booking an appointment
+      const contactRes = await axios.post<GHLContactResponse>(
+        `${baseUrl}/contacts/upsert`,
         {
           locationId: config?.ghlLocationId,
           email: finalEmail,
@@ -129,11 +127,12 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
       const targetTimestamp = new Date(startUTCISO).getTime();
       let booked = false;
 
-      // Step 2: Book the Appointment in GHL natively (Waterfall)
+      // 2. Book the Appointment in GHL natively (Waterfall)
       let checkedCalendars = 0;
       for (const pmsOperatorId of possibleIds) {
         // Using loose equality (==) in case pmsOperatorId is a number from the API but a string in config
-        const matchedCalendarMapping = config?.providerCalendarMappings?.find((mappingObj: any) => mappingObj.pmsOperatorId == pmsOperatorId);
+        // eslint-disable-next-line eqeqeq
+        const matchedCalendarMapping = config?.providerCalendarMappings?.find((mappingObj) => mappingObj.pmsOperatorId == pmsOperatorId);
         const targetGhlCalendarId = matchedCalendarMapping?.ghlCalendarId;
         
         if (!targetGhlCalendarId) {
@@ -145,8 +144,9 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
 
         try {
           // Check availability first
-          const freeSlotsRes = await axios.get(
-            `https://services.leadconnectorhq.com/calendars/${targetGhlCalendarId}/free-slots`,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const freeSlotsRes = await axios.get<any>(
+            `${baseUrl}/calendars/${targetGhlCalendarId}/free-slots`,
             {
               params: {
                 startDate: targetTimestamp,
@@ -161,6 +161,7 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
           );
 
           let isAvailable = false;
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
           Object.values(freeSlotsRes.data || {}).forEach((d: any) => {
             if (Array.isArray(d.slots)) {
               d.slots.forEach((slot: string) => {
@@ -175,7 +176,7 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
 
           // Book the appointment
           await axios.post(
-            'https://services.leadconnectorhq.com/calendars/events/appointments',
+            `${baseUrl}/calendars/events/appointments`,
             {
               calendarId: targetGhlCalendarId,
               locationId: config?.ghlLocationId,
@@ -210,15 +211,20 @@ export function useNexHealthBooking(selectedSlot: any, config: any, onSuccess: (
 
       setView('success');
       onSuccess();
-    } catch (error: any) {
-      console.error('[Booking Error]', error);
-      setErrorMsg(error.message || 'We couldn\'t complete your booking right now. Please try again.');
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error)) {
+        console.error('[Booking Error]', error);
+        setErrorMsg(error.message || 'We couldn\'t complete your booking right now. Please try again.');
+      } else if (error instanceof Error) {
+        setErrorMsg(error.message);
+      } else {
+        setErrorMsg('An unexpected error occurred. Please try again in a moment.');
+      }
     } finally {
       setSubmitting(false);
     }
   };
 
-  // We no longer return a static mappedGhlCalendarId since it's evaluated at booking time
   const mappedGhlCalendarId = '';
 
   return {

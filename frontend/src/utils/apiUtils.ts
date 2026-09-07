@@ -1,24 +1,28 @@
 import axios from 'axios';
+import type { LocationConfig, GHLResponse } from '../types/config';
+
 // Fetches the location configuration (like GHL Token and target calendars).
 // Implements a retry mechanism: if the initial fetch fails, it attempts to get a refresh token first.
 let activeLocationId = '';
 let activeAvailabilityProvider = '';
 
 // Force refreshes the token and returns the new config data.
-export const forceRefreshToken = async (locationId: string) => {
+export const forceRefreshToken = async (locationId: string): Promise<LocationConfig> => {
+  const baseUrl = 'https://dentalapi.varianceinfotech.com';
   try {
     const payload = {
       ghlLocationId: locationId,
       availabilityProvider: activeAvailabilityProvider || 'NexHealth'
     };
-    const refreshResponse = await axios.post(`https://dentalapi.varianceinfotech.com/api/LocationConfiguration/refreshtoken`, payload);
+  
+    const refreshResponse = await axios.post<GHLResponse>(`${baseUrl}/api/LocationConfiguration/refreshtoken`, payload);
     
     if (refreshResponse.data?.isSuccess && (refreshResponse.data?.result?.nexhealthToken || refreshResponse.data?.result?.ghlToken)) {
       return refreshResponse.data.result;
     }
     
     // If explicit refresh token fails, try fetching config again as a last resort
-    const configRetry = await axios.get(`https://dentalapi.varianceinfotech.com/api/LocationConfiguration/locationconfig?locationId=${locationId}`);
+    const configRetry = await axios.get<GHLResponse>(`${baseUrl}/api/LocationConfiguration/locationconfig?locationId=${locationId}`);
     if (configRetry.data?.isSuccess && configRetry.data?.result) {
       return configRetry.data.result;
     }
@@ -30,10 +34,11 @@ export const forceRefreshToken = async (locationId: string) => {
   }
 };
 
-export const fetchConfigWithRetry = async (locationId: string) => {
+export const fetchConfigWithRetry = async (locationId: string): Promise<LocationConfig> => {
   activeLocationId = locationId;
+  const baseUrl = 'https://dentalapi.varianceinfotech.com';
   try {
-    const response = await axios.get(`https://dentalapi.varianceinfotech.com/api/LocationConfiguration/locationconfig?locationId=${locationId}`);
+    const response = await axios.get<GHLResponse>(`${baseUrl}/api/LocationConfiguration/locationconfig?locationId=${locationId}`);
     if (!response.data?.isSuccess || !response.data?.result) {
       throw new Error('Config API returned false success');
     }
@@ -49,18 +54,17 @@ export const fetchConfigWithRetry = async (locationId: string) => {
         ghlLocationId: locationId,
         availabilityProvider: activeAvailabilityProvider || 'NexHealth'
       };
-      const refreshResponse = await axios.post(`https://dentalapi.varianceinfotech.com/api/LocationConfiguration/refreshtoken`, payload);
+      const refreshResponse = await axios.post<GHLResponse>(`${baseUrl}/api/LocationConfiguration/refreshtoken`, payload);
       
       if (refreshResponse.data?.isSuccess && (refreshResponse.data?.result?.nexhealthToken || refreshResponse.data?.result?.ghlToken)) {
         return refreshResponse.data.result;
       }
       
-      const configRetry = await axios.get(`https://dentalapi.varianceinfotech.com/api/LocationConfiguration/locationconfig?locationId=${locationId}`);
+      const configRetry = await axios.get<GHLResponse>(`${baseUrl}/api/LocationConfiguration/locationconfig?locationId=${locationId}`);
       if (!configRetry.data?.isSuccess || !configRetry.data?.result) {
         throw new Error('Failed to fetch location config even after refresh');
       }
-      const config = configRetry.data.result;
-      return config;
+      return configRetry.data.result;
     } catch (refreshError) {
       throw refreshError;
     }
@@ -68,11 +72,12 @@ export const fetchConfigWithRetry = async (locationId: string) => {
 };
 
 // --- GLOBAL AXIOS INTERCEPTORS ---
-// Removed overly aggressive request interceptor to prevent overwriting tokens
+// Note: This still uses global state (activeLocationId) for retries, which should be refactored 
+// in a future pass to attach context directly to the Axios request instance.
 let isRefreshing = false;
-let failedQueue: Array<{ resolve: (value?: unknown) => void, reject: (reason?: any) => void }> = [];
+let failedQueue: Array<{ resolve: (value?: unknown) => void, reject: (reason?: unknown) => void }> = [];
 
-const processQueue = (error: any, token: string | null = null) => {
+const processQueue = (error: unknown, token: string | null = null) => {
   failedQueue.forEach(prom => {
     if (error) {
       prom.reject(error);
@@ -121,7 +126,7 @@ axios.interceptors.response.use(
           processQueue(null, targetToken);
           return axios(originalRequest);
         } else {
-          throw new Error('Refresh token did not return a new nexhealthToken');
+          throw new Error('Refresh token did not return a new token');
         }
       } catch (err) {
         processQueue(err, null);

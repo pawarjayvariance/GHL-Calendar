@@ -85,7 +85,7 @@ function App() {
           {config.availabilityProvider?.toLowerCase() === 'nexhealth' ? (
             <NexHealthBookingFlow locationId={locationId} config={config} />
           ) : (
-            <GHLBookingFlow locationId={locationId} />
+            <GHLBookingFlow locationId={locationId} config={config} />
           )}
 
         </div>

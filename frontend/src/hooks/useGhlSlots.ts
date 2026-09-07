@@ -1,23 +1,32 @@
 import { useState, useCallback, useEffect } from 'react';
 import axios from 'axios';
-import type { Slot } from '../types';
+import type { Slot, GHLFreeSlotsResponse } from '../types';
+import type { LocationConfig } from '../types/config';
 import { convertLocalToUTC, formatSlotTime, formatUTCTime } from '../utils/dateUtils';
-import { fetchConfigWithRetry } from '../utils/apiUtils';
+import { useCalendarState } from './useCalendarState';
 
+export function useGhlSlots(config: LocationConfig, locationId: string) {
+  const calendarState = useCalendarState();
+  const {
+    currentMonth,
+    currentYear,
+    selectedDate,
+    setSelectedDate,
+    selectedSlot,
+    setSelectedSlot,
+    selectedTimezone,
+    setSelectedTimezone,
+    is24HourFormat,
+    isPastDate
+  } = calendarState;
 
-export function useGhlSlots(locationId: string) {
-  const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
-  const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
-  const [selectedDate, setSelectedDate] = useState<{ day: number, month: number, year: number } | null>(null);
-  const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
-  const [selectedTimezone, setSelectedTimezone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [loading, setLoading] = useState(false);
   const [slotError, setSlotError] = useState('');
-  const [is24HourFormat, setIs24HourFormat] = useState(false);
 
   useEffect(() => {
     if (selectedSlot) {
+      // Store pending slot so we can recover it after GHL iframe redirects back to this page
       localStorage.setItem('pending_ghl_slot', JSON.stringify(selectedSlot));
     }
   }, [selectedSlot]);
@@ -40,49 +49,7 @@ export function useGhlSlots(locationId: string) {
     };
     fetchIpTimezone();
     return () => { isMounted = false; };
-  }, []);
-
-  // Calculate empty padding days for the calendar grid based on the first day of the month.
-  let firstDay = new Date(currentYear, currentMonth, 1).getDay();
-  // Convert JS Sunday-start to UI Monday-start (0 = Sunday, 1 = Monday, etc.)
-  firstDay = firstDay === 0 ? 6 : firstDay - 1;
-  
-  const blankDays = Array.from({ length: firstDay });
-  const totalDays = new Date(currentYear, currentMonth + 1, 0).getDate();
-  const daysInMonth = Array.from({ length: totalDays }, (_, i) => i + 1);
-
-  const changeMonth = (step: number) => {
-    let newMonth = currentMonth + step;
-    let newYear = currentYear;
-    
-    if (newMonth > 11) {
-      newMonth = 0;
-      newYear++;
-    } else if (newMonth < 0) {
-      newMonth = 11;
-      newYear--;
-    }
-    
-    setCurrentMonth(newMonth);
-    setCurrentYear(newYear);
-  };
-
-  const isPastDate = (day: number) => {
-    const date = new Date(currentYear, currentMonth, day);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    date.setHours(0, 0, 0, 0);
-    return date < today;
-  };
-
-  const isToday = (day: number) => {
-    const today = new Date();
-    return (
-      day === today.getDate() &&
-      currentMonth === today.getMonth() &&
-      currentYear === today.getFullYear()
-    );
-  };
+  }, [setSelectedTimezone]);
 
   // Fetches available slots for a specific date across all configured calendars.
   const fetchSlots = useCallback(async (targetDay: number, targetMonth: number, targetYear: number, timezone: string) => {
@@ -118,9 +85,9 @@ export function useGhlSlots(locationId: string) {
       const startMs = startUTCDate.getTime();
       const endMs = endUTCDate.getTime();
 
-      const config = await fetchConfigWithRetry(locationId);
-      const ghlToken = config.providerToken;
-      const targetCalendarIds = config.providerCalendarMappings?.map((m: any) => m.ghlCalendarId) || [];
+      const ghlToken = config.ghlToken;
+      const targetCalendarIds = config.providerCalendarMappings?.map((m) => m.ghlCalendarId) || [];
+      const baseUrl = import.meta.env.VITE_GHL_API_URL || 'https://services.leadconnectorhq.com';
 
       const slotMap: Record<string, { count: number; calendarIds: string[] }> = {};
       
@@ -129,7 +96,7 @@ export function useGhlSlots(locationId: string) {
       await Promise.all(
         targetCalendarIds.map(async (calId: string) => {
           try {
-            const response = await axios.get(`https://services.leadconnectorhq.com/calendars/${calId}/free-slots`, {
+            const response = await axios.get<GHLFreeSlotsResponse>(`${baseUrl}/calendars/${calId}/free-slots`, {
               params: {
                 startDate: startMs,
                 endDate: endMs,
@@ -164,7 +131,7 @@ export function useGhlSlots(locationId: string) {
       // Format, filter, and sort the aggregated slots.
       // Removes any slots that are in the past relative to the exact current time.
       const formattedSlots = Object.entries(slotMap)
-        .map(([iso, meta]: [string, any]) => {
+        .map(([iso, meta]) => {
           if (new Date(iso) <= now) return null;
           return {
             iso,
@@ -173,34 +140,36 @@ export function useGhlSlots(locationId: string) {
             count: meta.count || 1
           };
         })
-        .filter(Boolean)
-        .sort((a, b) => new Date(a!.iso).getTime() - new Date(b!.iso).getTime()) as Slot[];
+        .filter((s): s is Slot => s !== null)
+        .sort((a, b) => new Date(a.iso).getTime() - new Date(b.iso).getTime());
         
       setSlots(formattedSlots);
       
-    } catch (error: any) {
-      console.error('[Slot Fetch Error]', {
-        locationId,
-        status: error.response?.status,
-        message: error.message,
-        data: error.response?.data
-      });
-      
-      if (!error.response || error.message === 'Network Error') {
-        setSlotError('We\'re having trouble connecting right now. Please check your internet and try again.');
-      } else if (error.response?.status === 404) {
-        setSlotError('We\'re unable to load available appointments right now. Please try again shortly or contact the clinic directly.');
-      } else if (error.response?.status === 401 || error.response?.status === 403) {
-        setSlotError('Something went wrong on our end. Please try again later or contact the clinic directly.');
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error)) {
+        console.error('[Slot Fetch Error]', {
+          locationId,
+          status: error.response?.status,
+          message: error.message,
+          data: error.response?.data
+        });
+        
+        if (!error.response || error.message === 'Network Error') {
+          setSlotError('We\'re having trouble connecting right now. Please check your internet and try again.');
+        } else if (error.response?.status === 404) {
+          setSlotError('We\'re unable to load available appointments right now. Please try again shortly or contact the clinic directly.');
+        } else if (error.response?.status === 401 || error.response?.status === 403) {
+          setSlotError('Something went wrong on our end. Please try again later or contact the clinic directly.');
+        } else {
+          setSlotError('We couldn\'t load available times right now. Please try again in a moment.');
+        }
       } else {
-        setSlotError('We couldn\'t load available times right now. Please try again in a moment.');
+        setSlotError('An unexpected error occurred. Please try again in a moment.');
       }
     } finally {
       setLoading(false);
     }
-  }, [locationId]);
-
-
+  }, [config, locationId, is24HourFormat]); // Dependencies explicitly declared to avoid stale closures
 
   const selectDate = (day: number) => {
     if (isPastDate(day)) return;
@@ -217,23 +186,11 @@ export function useGhlSlots(locationId: string) {
   };
 
   return {
-    currentMonth,
-    currentYear,
-    selectedDate,
-    selectedSlot,
-    setSelectedSlot,
-    selectedTimezone,
-    handleTimezoneChange,
-    is24HourFormat,
-    setIs24HourFormat,
+    ...calendarState,
     slots,
     loading,
-    blankDays,
-    daysInMonth,
-    changeMonth,
-    isPastDate,
-    isToday,
     selectDate,
+    handleTimezoneChange,
     slotError
   };
 }

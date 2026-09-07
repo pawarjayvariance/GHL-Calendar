@@ -25,12 +25,26 @@ export function NexHealthBookingFlow({ locationId, config }: NexHealthBookingFlo
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('booking_completed') === 'true') {
 
+      // Remove PII from URL history immediately
       const cleanUrl = `/${locationId}`;
       window.history.replaceState({}, '', cleanUrl);
 
-      const email = urlParams.get('email') || '';
-      const name = urlParams.get('name') || 'Guest';
-      const phone = urlParams.get('phone') || '';
+      // Read contact info securely from sessionStorage instead of URL params
+      const contactDataStr = sessionStorage.getItem('pending_ghl_contact');
+      let email = '';
+      let name = 'Guest';
+      let phone = '';
+
+      if (contactDataStr) {
+        try {
+          const contactData = JSON.parse(contactDataStr);
+          email = contactData.email || '';
+          name = contactData.name || 'Guest';
+          phone = contactData.phone || '';
+        } catch (e) {
+          console.error('[Redirect Error] Failed to parse stored contact data:', e);
+        }
+      }
       
       const storedSlotStr = localStorage.getItem('pending_ghl_slot');
 
@@ -42,10 +56,11 @@ export function NexHealthBookingFlow({ locationId, config }: NexHealthBookingFlo
       }
 
       if (!email) {
-        console.error('[Redirect Error] No email found in redirect URL params.');
+        console.error('[Redirect Error] No email found in redirect session data.');
         bookingHook.setView('form');
         bookingHook.setErrorMsg('We couldn\'t retrieve your details from the form. Please go back and try again.');
         localStorage.removeItem('pending_ghl_slot');
+        sessionStorage.removeItem('pending_ghl_contact');
         return;
       }
 
@@ -57,6 +72,7 @@ export function NexHealthBookingFlow({ locationId, config }: NexHealthBookingFlo
         bookingHook.submitBooking(undefined, { name, email, phone }, slot);
           
         localStorage.removeItem('pending_ghl_slot');
+        sessionStorage.removeItem('pending_ghl_contact');
       } catch (e) {
         console.error('[Redirect Error] Failed to parse stored slot:', e);
         bookingHook.setView('form');
