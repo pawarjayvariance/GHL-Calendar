@@ -38,6 +38,13 @@ export const BookingForm: React.FC<BookingFormProps> = ({
     // Listen for cross-origin messages from the embedded GHL iframe.
     // This allows us to know when the form has fully loaded or when a user successfully submits it.
     const handleMessage = (e: MessageEvent) => {
+      // SECURITY: Strictly validate the origin to prevent Cross-Site Scripting (XSS)
+      // Do NOT remove this check.
+      const ALLOWED_ORIGINS = ['https://link.msgsndr.com', 'https://api.leadconnectorhq.com'];
+      if (!ALLOWED_ORIGINS.includes(e.origin)) {
+        return; 
+      }
+
       try {
         let msgData = e.data;
         
