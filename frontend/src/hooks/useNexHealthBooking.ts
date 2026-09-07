@@ -143,14 +143,18 @@ export function useNexHealthBooking(selectedSlot: Slot | null, config: LocationC
         checkedCalendars++;
 
         try {
-          // Check availability first
+          // Check availability first.
+          // Widen the search window to start of day to ensure the API doesn't exclude boundary slots.
+          const queryStart = targetTimestamp - 24 * 60 * 60 * 1000;
+          const queryEnd = targetTimestamp + 24 * 60 * 60 * 1000;
+
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const freeSlotsRes = await axios.get<any>(
             `${baseUrl}/calendars/${targetGhlCalendarId}/free-slots`,
             {
               params: {
-                startDate: targetTimestamp,
-                endDate: targetTimestamp + 60 * 60 * 1000,
+                startDate: queryStart,
+                endDate: queryEnd,
                 timezone: "UTC"
               },
               headers: {
@@ -161,16 +165,28 @@ export function useNexHealthBooking(selectedSlot: Slot | null, config: LocationC
           );
 
           let isAvailable = false;
-          // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          Object.values(freeSlotsRes.data || {}).forEach((d: any) => {
-            if (Array.isArray(d.slots)) {
-              d.slots.forEach((slot: string) => {
-                if (new Date(slot).getTime() === targetTimestamp) {
-                  isAvailable = true;
-                }
-              });
-            }
-          });
+          
+          // GHL returns slots keyed by date, or sometimes in a nested object. Let's recursively search for the slot string to be extremely safe.
+          const checkSlots = (obj: any) => {
+             if (!obj) return;
+             if (Array.isArray(obj)) {
+                obj.forEach(slot => {
+                   if (typeof slot === 'string') {
+                      const slotTime = new Date(slot).getTime();
+                      // Compare up to the minute (allow up to 60 seconds of variance for safety)
+                      if (Math.abs(slotTime - targetTimestamp) < 60000) {
+                         isAvailable = true;
+                      }
+                   } else if (typeof slot === 'object') {
+                      checkSlots(slot);
+                   }
+                });
+             } else if (typeof obj === 'object') {
+                Object.values(obj).forEach(val => checkSlots(val));
+             }
+          };
+
+          checkSlots(freeSlotsRes.data);
 
           if (!isAvailable) continue; // Try next provider
 
