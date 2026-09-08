@@ -29,6 +29,7 @@ export function NexHealthBookingFlow({ locationId, config }: NexHealthBookingFlo
       let email = urlParams.get('email') || urlParams.get('contact.email') || '';
       let name = urlParams.get('name') || urlParams.get('first_name') || urlParams.get('contact.name') || 'Guest';
       let phone = urlParams.get('phone') || urlParams.get('contact.phone') || '';
+      let dateOfBirth = urlParams.get('date_of_birth') || urlParams.get('dateOfBirth') || urlParams.get('contact.date_of_birth') || '';
 
       const contactDataStr = sessionStorage.getItem('pending_ghl_contact');
 
@@ -38,6 +39,7 @@ export function NexHealthBookingFlow({ locationId, config }: NexHealthBookingFlo
           if (!email) email = contactData.email || '';
           if (name === 'Guest' || !name) name = contactData.name || 'Guest';
           if (!phone) phone = contactData.phone || '';
+          if (!dateOfBirth) dateOfBirth = contactData.dateOfBirth || contactData.date_of_birth || '';
         } catch (e) {
           console.error('[Redirect Error] Failed to parse stored contact data:', e);
         }
@@ -66,7 +68,7 @@ export function NexHealthBookingFlow({ locationId, config }: NexHealthBookingFlo
         slotsHook.setSelectedSlot(slot);
         bookingHook.setView('form');
           
-        bookingHook.submitBooking(undefined, { name, email, phone }, slot);
+        bookingHook.submitBooking(undefined, { name, email, phone, dateOfBirth }, slot);
           
         localStorage.removeItem('pending_ghl_slot');
         sessionStorage.removeItem('pending_ghl_contact');
