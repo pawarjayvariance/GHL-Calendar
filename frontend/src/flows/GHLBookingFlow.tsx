@@ -24,18 +24,19 @@ export function GHLBookingFlow({ locationId, config }: GHLBookingFlowProps) {
       const cleanUrl = `/${locationId}`;
       window.history.replaceState({}, '', cleanUrl);
 
-      // Read contact info securely from sessionStorage instead of URL params
+      // Read contact info from URL parameters first (if passed via GHL form redirect), then securely fallback to sessionStorage
+      let email = urlParams.get('email') || urlParams.get('contact.email') || '';
+      let name = urlParams.get('name') || urlParams.get('first_name') || urlParams.get('contact.name') || 'Guest';
+      let phone = urlParams.get('phone') || urlParams.get('contact.phone') || '';
+
       const contactDataStr = sessionStorage.getItem('pending_ghl_contact');
-      let email = '';
-      let name = 'Guest';
-      let phone = '';
 
       if (contactDataStr) {
         try {
           const contactData = JSON.parse(contactDataStr);
-          email = contactData.email || '';
-          name = contactData.name || 'Guest';
-          phone = contactData.phone || '';
+          if (!email) email = contactData.email || '';
+          if (name === 'Guest' || !name) name = contactData.name || 'Guest';
+          if (!phone) phone = contactData.phone || '';
         } catch (e) {
           console.error('[Redirect Error] Failed to parse stored contact data:', e);
         }
