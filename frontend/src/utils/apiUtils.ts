@@ -10,7 +10,7 @@ export const forceRefreshToken = async (locationId: string, availabilityProvider
   try {
     const payload = {
       ghlLocationId: locationId,
-      availabilityProvider: availabilityProvider || 'NexHealth'
+      availabilityProvider: availabilityProvider
     };
   
     const refreshResponse = await axios.post<GHLResponse>(`${baseUrl}/api/LocationConfiguration/refreshtoken`, payload);
@@ -77,10 +77,19 @@ axios.interceptors.response.use(
     // Extract context that was injected at the request site
     const locationContext = originalRequest?.locationContext;
     const locationId = locationContext?.locationId;
-    const availabilityProvider = locationContext?.provider || 'NexHealth';
     
     // We only care about 401s for specific domains that use the token
-    const isTargetDomain = originalRequest?.url?.includes('leadconnectorhq.com') || originalRequest?.url?.includes('nexhealth.info');
+    const isGhlTarget = originalRequest?.url?.includes('leadconnectorhq.com');
+    const isNexhealthTarget = originalRequest?.url?.includes('nexhealth.info');
+    const isTargetDomain = isGhlTarget || isNexhealthTarget;
+
+    // Determine which token expired based on the target domain, so we can tell the backend which one to refresh
+    let availabilityProvider = locationContext?.provider || 'NexHealth';
+    if (isGhlTarget) {
+      availabilityProvider = 'GHL';
+    } else if (isNexhealthTarget) {
+      availabilityProvider = 'NexHealth';
+    }
 
     if (error.response?.status === 401 && !originalRequest._retry && isTargetDomain && locationId) {
       if (isRefreshing) {
