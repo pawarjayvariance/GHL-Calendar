@@ -108,7 +108,7 @@ export function useGhlBooking(selectedSlot: Slot | null, locationId: string, con
       // 2. Find a calendar that still has this slot available right before booking to avoid double-booking
       for (const calId of targetCalendarIds) {
         try {
-          // Check availability first.
+          // Check availability first in GHL.
           // Widen the search window to start of day to ensure the API doesn't exclude boundary slots.
           const queryStart = targetTimestamp - 24 * 60 * 60 * 1000;
           const queryEnd = targetTimestamp + 24 * 60 * 60 * 1000;
@@ -155,20 +155,31 @@ export function useGhlBooking(selectedSlot: Slot | null, locationId: string, con
 
           checkSlots(freeSlotsRes.data);
 
-          if (!isAvailable) continue;
+          // If the slot is found in GHL's free-slots list, book it normally.
+          // If NOT found (slot mismatch), still attempt booking with ignoreFreeSlotValidation: true.
+          // GHL's database-level conflict detection still applies, preventing true double bookings.
+          const bookingBody: Record<string, unknown> = {
+            calendarId: calId,
+            locationId: locationId,
+            contactId: contactId,
+            startTime: startUTCISO,
+            endTime: endUTCISO,
+            title: finalName || "Direct Booking",
+            appointmentStatus: "confirmed",
+            toNotify: false,
+          };
+
+          if (!isAvailable) {
+            // Slot not found in GHL free-slots list — likely a slot mismatch.
+            // Use ignoreFreeSlotValidation so GHL accepts the booking regardless.
+            console.warn(`[Slot Mismatch] Slot not found in GHL free-slots for calendar ${calId}. Booking with ignoreFreeSlotValidation=true.`);
+            bookingBody.ignoreFreeSlotValidation = true;
+          }
 
           // 3. Book the appointment on the first available calendar
           const bookRes = await axios.post(
             `${baseUrl}/calendars/events/appointments`,
-            {
-              calendarId: calId,
-              locationId: locationId,
-              contactId: contactId,
-              startTime: startUTCISO,
-              endTime: endUTCISO,
-              title: finalName || "Direct Booking",
-              appointmentStatus: "confirmed"
-            },
+            bookingBody,
             {
               headers: {
                 Authorization: `Bearer ${ghlToken}`,

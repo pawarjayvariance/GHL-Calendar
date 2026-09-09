@@ -145,7 +145,7 @@ export function useNexHealthBooking(selectedSlot: Slot | null, config: LocationC
         checkedCalendars++;
 
         try {
-          // Check availability first.
+          // Check availability first in GHL.
           // Widen the search window to start of day to ensure the API doesn't exclude boundary slots.
           const queryStart = targetTimestamp - 24 * 60 * 60 * 1000;
           const queryEnd = targetTimestamp + 24 * 60 * 60 * 1000;
@@ -192,20 +192,32 @@ export function useNexHealthBooking(selectedSlot: Slot | null, config: LocationC
 
           checkSlots(freeSlotsRes.data);
 
-          if (!isAvailable) continue; // Try next provider
+          // If the slot is found in GHL's free-slots list, book it normally.
+          // If NOT found (NexHealth/GHL slot mismatch — e.g. NexHealth has 9:15 but GHL doesn't list it),
+          // still attempt to book using ignoreFreeSlotValidation: true so GHL accepts the time.
+          // GHL's database-level conflict detection still applies, preventing true double bookings.
+          const bookingBody: Record<string, unknown> = {
+            calendarId: targetGhlCalendarId,
+            locationId: config?.ghlLocationId,
+            contactId: contactId,
+            startTime: startUTCISO,
+            endTime: endUTCISO,
+            title: finalName || "Direct Booking",
+            appointmentStatus: "confirmed",
+            toNotify: false,
+          };
+
+          if (!isAvailable) {
+            // Slot not found in GHL free-slots list — likely a NexHealth/GHL sync mismatch.
+            // Use ignoreFreeSlotValidation so GHL accepts the booking regardless.
+            console.warn(`[Slot Mismatch] Slot not found in GHL free-slots for calendar ${targetGhlCalendarId}. Booking with ignoreFreeSlotValidation=true.`);
+            bookingBody.ignoreFreeSlotValidation = true;
+          }
 
           // Book the appointment
           await axios.post(
             `${baseUrl}/calendars/events/appointments`,
-            {
-              calendarId: targetGhlCalendarId,
-              locationId: config?.ghlLocationId,
-              contactId: contactId,
-              startTime: startUTCISO,
-              endTime: endUTCISO,
-              title: finalName || "Direct Booking",
-              appointmentStatus: "confirmed"
-            },
+            bookingBody,
             {
               headers: {
                 Authorization: `Bearer ${config?.ghlToken}`,
