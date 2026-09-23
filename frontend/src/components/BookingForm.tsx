@@ -23,6 +23,11 @@ export const BookingForm: React.FC<BookingFormProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const [iframeLoaded, setIframeLoaded] = useState(false);
+  const submitBookingRef = useRef(submitBooking);
+
+  useEffect(() => {
+    submitBookingRef.current = submitBooking;
+  }, [submitBooking]);
 
   useEffect(() => {
     // Dynamically inject the GoHighLevel widget script if it's not already on the page.
@@ -38,10 +43,13 @@ export const BookingForm: React.FC<BookingFormProps> = ({
     // Listen for cross-origin messages from the embedded GHL iframe.
     // This allows us to know when the form has fully loaded or when a user successfully submits it.
     const handleMessage = (e: MessageEvent) => {
+      // Log all messages to see what GHL is sending when the form submits
+      console.log('[IFRAME MESSAGE RECEIVED]', { origin: e.origin, data: e.data });
+      
       // SECURITY: Strictly validate the origin to prevent Cross-Site Scripting (XSS)
-      // Do NOT remove this check.
-      const ALLOWED_ORIGINS = ['https://link.msgsndr.com', 'https://api.leadconnectorhq.com'];
+      const ALLOWED_ORIGINS = ['https://link.msgsndr.com', 'https://api.leadconnectorhq.com', 'https://backend.leadconnectorhq.com', 'https://www.leadconnectorhq.com'];
       if (!ALLOWED_ORIGINS.includes(e.origin)) {
+        console.warn('[IFRAME MESSAGE] Blocked message from origin:', e.origin);
         return; 
       }
 
@@ -55,11 +63,11 @@ export const BookingForm: React.FC<BookingFormProps> = ({
            try { msgData = JSON.parse(msgData); } catch {}
         }
         
-
-
         const isGhlMessage = typeof msgData === 'object' && msgData !== null;
         
         if (isGhlMessage) {
+          console.log('[IFRAME MESSAGE] Parsed object data:', msgData);
+          
           const isSubmitEvent = 
             msgData.type === 'form-submission-successful' || 
             msgData.event === 'form_submit' || 
@@ -86,18 +94,17 @@ export const BookingForm: React.FC<BookingFormProps> = ({
             }
 
             // PRODUCTION FIX: Store everything in localStorage (NOT sessionStorage!)
-            // Because when GHL form uses "Open URL" redirect inside the dashboard,
-            // the iframe gets destroyed and recreated. sessionStorage dies with the iframe,
-            // but localStorage survives because it is tied to the origin + partition key.
+            // We are handling it locally via API, so we DO NOT want a redirect fallback to trigger
             localStorage.setItem('pending_ghl_contact', JSON.stringify({ name, email, phone }));
-            localStorage.setItem('ghl_redirect_pending', 'true');
+            // REMOVED: localStorage.setItem('ghl_redirect_pending', 'true');
 
-            // Also attempt immediate booking (works when form uses "Message" mode instead of redirect)
-            submitBooking(undefined, { name, email, phone });
+            // Also attempt immediate booking
+            submitBookingRef.current(undefined, { name, email, phone });
           }
         } else if (typeof msgData === 'string' && msgData.toLowerCase().includes('form')) {
+            // Only set pending if it's the generic fallback string message
             localStorage.setItem('ghl_redirect_pending', 'true');
-            submitBooking(undefined, { name: 'Guest', email: '', phone: '' });
+            submitBookingRef.current(undefined, { name: 'Guest', email: '', phone: '' });
         }
 
       } catch (err) {
@@ -115,7 +122,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
       window.removeEventListener('message', handleMessage);
       clearTimeout(fallbackTimer);
     };
-  }, [submitBooking]);
+  }, []);
 
   if (!formId && !submitting && !errorMsg) {
     return (
@@ -129,12 +136,15 @@ export const BookingForm: React.FC<BookingFormProps> = ({
     );
   }
 
+  // If we are submitting or have an error, we don't need the iframe anymore
+  const shouldShowIframe = formId && !submitting && !errorMsg;
+
   return (
     <div className="animate-in fade-in slide-in-from-right-8 duration-300 w-full h-full relative min-h-[676px]" ref={containerRef}>
       {submitting && (
-        <div className="absolute inset-0 z-50 bg-white/80 flex flex-col items-center justify-center rounded-xl backdrop-blur-sm">
+        <div className="absolute inset-0 z-50 bg-white flex flex-col items-center justify-center rounded-xl">
            <Loader2 className="animate-spin h-10 w-10 text-blue-600 mb-4" />
-           <p className="text-gray-700 font-medium">Securing your appointment...</p>
+           <p className="text-gray-700 font-medium text-lg">Securing your appointment...</p>
         </div>
       )}
 
@@ -154,7 +164,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
         </div>
       )}
 
-      {!iframeLoaded && !submitting && formId && (
+      {!iframeLoaded && shouldShowIframe && (
         <div className="absolute inset-0 z-40 bg-white flex flex-col items-center justify-center rounded-xl">
            <Loader2 className="animate-spin h-10 w-10 text-blue-300 mb-4" />
            <p className="text-gray-500 font-medium animate-pulse">Loading form...</p>
@@ -162,23 +172,26 @@ export const BookingForm: React.FC<BookingFormProps> = ({
       )}
 
       {formId && (
-        <iframe
-          src={`https://api.leadconnectorhq.com/widget/form/${formId}?calendar_id=${mappedGhlCalendarId || ''}&appointment_date=${selectedSlot ? encodeURIComponent(selectedSlot.iso) : ''}`}
-          style={{ width: '100%', height: '100%', border: 'none', borderRadius: '8px', minHeight: '676px' }}
-          id={`inline-${formId}`}
-          data-layout="{'id':'INLINE'}"
-          data-trigger-type="alwaysShow"
-          data-trigger-value=""
-          data-activation-type="alwaysActivated"
-          data-activation-value=""
-          data-deactivation-type="neverDeactivate"
-          data-deactivation-value=""
-          data-form-name="Form 2"
-          data-height="676"
-          data-layout-iframe-id={`inline-${formId}`}
-          data-form-id={formId}
-          title="Form 2"
-        />
+        <div style={{ display: shouldShowIframe ? 'block' : 'none', width: '100%', height: '100%' }}>
+          <iframe
+            src={`https://api.leadconnectorhq.com/widget/form/${formId}?calendar_id=${mappedGhlCalendarId || ''}&appointment_date=${selectedSlot ? encodeURIComponent(selectedSlot.iso) : ''}`}
+            style={{ width: '100%', height: '100%', border: 'none', borderRadius: '8px', minHeight: '676px' }}
+            id={`inline-${formId}`}
+            data-layout="{'id':'INLINE'}"
+            data-trigger-type="alwaysShow"
+            data-trigger-value=""
+            data-activation-type="alwaysActivated"
+            data-activation-value=""
+            data-deactivation-type="neverDeactivate"
+            data-deactivation-value=""
+            data-form-name="Form 2"
+            data-height="676"
+            data-layout-iframe-id={`inline-${formId}`}
+            data-form-id={formId}
+            title="Form 2"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+          />
+        </div>
       )}
     </div>
   );
