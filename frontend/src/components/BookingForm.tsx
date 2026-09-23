@@ -85,12 +85,18 @@ export const BookingForm: React.FC<BookingFormProps> = ({
                if (emailField) email = emailField.value;
             }
 
-            // Securely store PII in session storage to avoid exposing it in redirect URLs
-            sessionStorage.setItem('pending_ghl_contact', JSON.stringify({ name, email, phone }));
+            // PRODUCTION FIX: Store everything in localStorage (NOT sessionStorage!)
+            // Because when GHL form uses "Open URL" redirect inside the dashboard,
+            // the iframe gets destroyed and recreated. sessionStorage dies with the iframe,
+            // but localStorage survives because it is tied to the origin + partition key.
+            localStorage.setItem('pending_ghl_contact', JSON.stringify({ name, email, phone }));
+            localStorage.setItem('ghl_redirect_pending', 'true');
 
+            // Also attempt immediate booking (works when form uses "Message" mode instead of redirect)
             submitBooking(undefined, { name, email, phone });
           }
         } else if (typeof msgData === 'string' && msgData.toLowerCase().includes('form')) {
+            localStorage.setItem('ghl_redirect_pending', 'true');
             submitBooking(undefined, { name: 'Guest', email: '', phone: '' });
         }
 

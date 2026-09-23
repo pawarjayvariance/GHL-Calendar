@@ -1,4 +1,4 @@
-import { Suspense, lazy } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { useLocationConfig } from './hooks/useLocationConfig';
 import { useLocationId } from './hooks/useLocationId';
 import { MissingLocationScreen, LoadingScreen, ErrorScreen } from './components/FallbackScreens';
@@ -8,6 +8,21 @@ const GHLBookingFlow = lazy(() => import('./flows/GHLBookingFlow').then(m => ({ 
 const NexHealthBookingFlow = lazy(() => import('./flows/NexHealthBookingFlow').then(m => ({ default: m.NexHealthBookingFlow })));
 
 function App() {
+  // --- PRODUCTION FIX: Clear stale abandoned slots on fresh loads ---
+  // Uses localStorage for the redirect flag because sessionStorage gets destroyed
+  // when GHL reloads the iframe during an "Open URL" redirect.
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const isRedirectPending = localStorage.getItem('ghl_redirect_pending') === 'true';
+    
+    // If we are NOT returning from the GHL form redirect AND no redirect flag is set...
+    if (!urlParams.has('booking_completed') && !urlParams.has('email') && !isRedirectPending) {
+      localStorage.removeItem('pending_ghl_slot');
+      localStorage.removeItem('pending_ghl_contact');
+    }
+  }, []);
+  // ----------------------------------------------------------------
+
   const { locationId, isInitialized } = useLocationId();
   const { config, loading: configLoading, error: configError } = useLocationConfig(locationId);
 

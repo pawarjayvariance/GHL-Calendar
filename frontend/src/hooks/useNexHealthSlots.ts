@@ -27,6 +27,8 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
   useEffect(() => {
     if (selectedSlot) {
       localStorage.setItem('pending_ghl_slot', JSON.stringify(selectedSlot));
+    } else {
+      localStorage.removeItem('pending_ghl_slot');
     }
   }, [selectedSlot]);
 

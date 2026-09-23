@@ -28,6 +28,9 @@ export function useGhlSlots(config: LocationConfig, locationId: string) {
     if (selectedSlot) {
       // Store pending slot so we can recover it after GHL iframe redirects back to this page
       localStorage.setItem('pending_ghl_slot', JSON.stringify(selectedSlot));
+    } else {
+      // CLEAR the slot when a booking is finished or reset so it doesn't interrupt future bookings
+      localStorage.removeItem('pending_ghl_slot');
     }
   }, [selectedSlot]);
 

@@ -38,9 +38,10 @@ interface BookingFlowLayoutProps {
     bookedEmail: string;
     mappedGhlCalendarId?: string;
   };
+  locationId?: string;
 }
 
-export function BookingFlowLayout({ slotsHook, bookingHook }: BookingFlowLayoutProps) {
+export function BookingFlowLayout({ slotsHook, bookingHook, locationId }: BookingFlowLayoutProps) {
   return (
     <div className="grid grid-cols-1 min-h-[500px]">
       <div className="p-5 sm:p-6 lg:p-8 bg-white relative">
@@ -111,6 +112,7 @@ export function BookingFlowLayout({ slotsHook, bookingHook }: BookingFlowLayoutP
                 bookingHook.resetBooking();
                 slotsHook.setSelectedSlot(null);
               }}
+              locationId={locationId}
             />
           </div>
         )}
