@@ -10,6 +10,7 @@ interface BookingFlowLayoutProps {
     currentMonth: number;
     currentYear: number;
     selectedDate: { day: number; month: number; year: number } | null;
+    setSelectedDate: (date: { day: number; month: number; year: number } | null) => void;
     blankDays: number[];
     daysInMonth: number[];
     changeMonth: (offset: number) => void;
@@ -110,6 +111,7 @@ export function BookingFlowLayout({ slotsHook, bookingHook }: BookingFlowLayoutP
               resetBooking={() => {
                 bookingHook.resetBooking();
                 slotsHook.setSelectedSlot(null);
+                slotsHook.setSelectedDate(null);
               }}
             />
           </div>
