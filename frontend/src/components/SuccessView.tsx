@@ -6,15 +6,13 @@ interface SuccessViewProps {
   timezoneAbbr: string;
   email: string;
   resetBooking: () => void;
-  locationId?: string;
 }
 
 export const SuccessView: React.FC<SuccessViewProps> = ({
   selectedSlot,
   timezoneAbbr,
   email,
-  resetBooking,
-  locationId
+  resetBooking
 }) => {
   return (
     <div className="flex items-center justify-center h-full animate-in zoom-in-95 duration-500">
@@ -59,15 +57,11 @@ export const SuccessView: React.FC<SuccessViewProps> = ({
         
         <button 
           onClick={() => {
-            if (locationId) {
-              window.location.href = `https://app.gohighlevel.com/v2/location/${locationId}/custom-menu-link/29afa1bb-93c6-4667-9147-f21cf55aa2f5`;
-            } else {
-              resetBooking();
-            }
+            resetBooking();
           }} 
           className="text-blue-600 hover:text-blue-800 font-bold text-sm px-6 py-3 rounded-lg hover:bg-blue-50 transition-colors"
         >
-          Return to Dashboard
+          Book Another Appointment
         </button>
       </div>
     </div>

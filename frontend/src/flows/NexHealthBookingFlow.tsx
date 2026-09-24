@@ -94,5 +94,5 @@ export function NexHealthBookingFlow({ locationId, config }: NexHealthBookingFlo
     }
   }, [locationId]);
 
-  return <BookingFlowLayout slotsHook={slotsHook} bookingHook={bookingHook} locationId={locationId} />;
+  return <BookingFlowLayout slotsHook={slotsHook} bookingHook={bookingHook} />;
 }
