@@ -74,63 +74,73 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
       } else {
         const authToken = `Bearer ${config.nexhealthToken}`;
 
-        // Fetch available slots from NexHealth for each provider in the waterfall
-        // Using targetDoctorIds as requested by the user, falling back to mappings
+        // Fetch available slots from NexHealth for all providers at once
         const providerIds = config.targetDoctorIds && config.targetDoctorIds.length > 0 
           ? config.targetDoctorIds 
           : config.providerCalendarMappings.map(m => m.pmsOperatorId);
         
-        await Promise.all(
-          providerIds.map(async (providerId: string) => {
-            try {
-              // NexHealth GET /available_slots
-              const response = await axios.get(`https://nexhealth.info/available_slots`, {
-                params: {
-                  subdomain: config.subDomain,
-                  start_date: `${year}-${monthStr}-${dayStr}`,
-                  days: 1,
-                  'lids[]': config.nexhealthLocationId,
-                  'pids[]': providerId,
-                  slot_length: config.slot_length || config.slotLength || 45
-                },
-                headers: {
-                  Authorization: authToken,
-                  Accept: 'application/json',
-                  'Nex-Api-Version': 'v3.0.0'
-                },
-                // @ts-ignore
-                locationContext: { locationId: config.ghlLocationId, provider: config.availabilityProvider }
-              });
+        try {
+          const params = new URLSearchParams();
+          params.append('subdomain', config.subDomain || '');
+          params.append('start_date', `${year}-${monthStr}-${dayStr}`);
+          params.append('days', '1');
+          if (config.nexhealthLocationId) {
+            params.append('lids[]', config.nexhealthLocationId);
+          }
+          providerIds.forEach((id: string) => {
+            params.append('pids[]', id);
+          });
+          
+          const operatoryIds = config.providerCalendarMappings?.map(m => m.pmsOperatorId) || [];
+          operatoryIds.forEach((id: string) => {
+            if (id) {
+              params.append('operatory_ids[]', id);
+            }
+          });
 
-              const data = response.data?.data || response.data || [];
-              
-              if (Array.isArray(data)) {
+          params.append('slot_length', String(config.slotLength || 45));
+
+          // NexHealth GET /available_slots
+          const response = await axios.get(`https://nexhealth.info/available_slots`, {
+            params,
+            headers: {
+              Authorization: authToken,
+              Accept: 'application/json',
+              'Nex-Api-Version': 'v3.0.0'
+            },
+            // @ts-ignore
+            locationContext: { locationId: config.ghlLocationId, provider: config.availabilityProvider }
+          });
+
+          const data = response.data?.data || response.data || [];
+          
+          if (Array.isArray(data)) {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            data.forEach((locationData: any) => {
+              if (locationData.slots && Array.isArray(locationData.slots)) {
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                data.forEach((locationData: any) => {
-                  if (locationData.slots && Array.isArray(locationData.slots)) {
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                    locationData.slots.forEach((slot: any) => {
-                      const slotIso = slot.time;
-                      const opId = slot.operatory_id || slot.operatoryId;
-                      if (typeof slotIso === 'string') {
-                        if (!slotMap[slotIso]) {
-                          slotMap[slotIso] = { count: 0, providerIds: [], operatoryIds: [] };
-                        }
-                        slotMap[slotIso].count++;
-                        slotMap[slotIso].providerIds.push(providerId);
-                        if (opId) {
-                          slotMap[slotIso].operatoryIds.push(String(opId));
-                        }
-                      }
-                    });
+                locationData.slots.forEach((slot: any) => {
+                  const slotIso = slot.time;
+                  const opId = slot.operatory_id || slot.operatoryId;
+                  const providerId = slot.provider_id || slot.providerId || providerIds[0];
+
+                  if (typeof slotIso === 'string') {
+                    if (!slotMap[slotIso]) {
+                      slotMap[slotIso] = { count: 0, providerIds: [], operatoryIds: [] };
+                    }
+                    slotMap[slotIso].count++;
+                    slotMap[slotIso].providerIds.push(String(providerId));
+                    if (opId) {
+                      slotMap[slotIso].operatoryIds.push(String(opId));
+                    }
                   }
                 });
               }
-            } catch (err: unknown) {
-              console.warn(`Failed to fetch slots for provider ${providerId}`, err);
-            }
-          })
-        );
+            });
+          }
+        } catch (err: unknown) {
+          console.warn(`Failed to fetch slots for providers`, err);
+        }
       } // End NexHealth else block
 
       // Format, filter, and sort the aggregated slots.
