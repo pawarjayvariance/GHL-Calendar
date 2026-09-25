@@ -90,7 +90,8 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
                   start_date: `${year}-${monthStr}-${dayStr}`,
                   days: 1,
                   'lids[]': config.nexhealthLocationId,
-                  'pids[]': providerId
+                  'pids[]': providerId,
+                  slot_length: config.slot_length || config.slotLength || 45
                 },
                 headers: {
                   Authorization: authToken,

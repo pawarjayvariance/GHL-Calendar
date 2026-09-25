@@ -16,6 +16,8 @@ export interface LocationConfig {
   providerCalendarMappings: ProviderCalendarMapping[];
   ghlCustomFormId: string;
   targetDoctorIds: string[];
+  slot_length?: number;
+  slotLength?: number;
 }
 
 export interface GHLResponse {
