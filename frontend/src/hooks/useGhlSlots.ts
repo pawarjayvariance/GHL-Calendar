@@ -90,7 +90,7 @@ export function useGhlSlots(config: LocationConfig, locationId: string) {
 
       const ghlToken = config.ghlToken;
       const targetCalendarIds = config.providerCalendarMappings?.map((m) => m.ghlCalendarId) || [];
-      const baseUrl = import.meta.env.VITE_GHL_API_URL || 'https://services.leadconnectorhq.com';
+      const baseUrl = 'https://services.leadconnectorhq.com';
 
       const slotMap: Record<string, { count: number; calendarIds: string[] }> = {};
       
