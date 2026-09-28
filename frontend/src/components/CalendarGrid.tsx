@@ -48,7 +48,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
         >
           <ChevronLeft className="w-5 h-5" />
         </button>
-        <span className="font-bold text-gray-900 w-36 text-center text-[18px]">{monthYearLabel}</span>
+        <span className="font-bold text-gray-900 w-48 text-center text-[18px] whitespace-nowrap">{monthYearLabel}</span>
         <button 
           onClick={() => changeMonth(1)} 
           className="p-2 rounded-full transition-all duration-300 focus:outline-none flex items-center justify-center text-[#1a56db] bg-gray-50 hover:bg-[#eff6ff] hover:shadow-sm"
@@ -80,10 +80,10 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
               className={`
                 calendar-day rounded-full w-11 h-11 mx-auto flex items-center justify-center text-[15px] font-bold transition-all duration-300 relative
                 ${selected ? 'bg-[#1a56db] text-white shadow-lg shadow-blue-500/30 transform scale-110' : ''}
-                ${!past && !selected ? 'text-[#1a56db] bg-[#f8fafc] hover:bg-[#eff6ff] hover:scale-105 hover:shadow-sm' : ''}
+                ${!past && !selected && !today ? 'text-[#1a56db] bg-[#f8fafc] hover:bg-[#eff6ff] hover:scale-105 hover:shadow-sm' : ''}
                 ${past && !today ? 'text-gray-300 cursor-not-allowed font-medium' : ''}
                 ${today && !selected && past ? 'text-gray-400 font-medium' : ''}
-                ${today && !selected && !past ? 'bg-blue-50 text-[#1a56db] border-2 border-[#1a56db]' : ''}
+                ${today && !selected && !past ? 'text-[#1a56db] bg-blue-100 hover:bg-blue-200 hover:scale-105 hover:shadow-sm font-extrabold' : ''}
               `}
             >
               <div className="flex flex-col items-center justify-center w-full h-full">
