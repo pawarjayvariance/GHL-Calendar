@@ -1,7 +1,13 @@
 import { useState, useCallback, useEffect } from 'react';
 import axios from 'axios';
 import type { Slot } from '../types';
-import { formatSlotTime, formatUTCTime } from '../utils/dateUtils';
+import {
+  formatSlotTime,
+  formatUTCTime,
+  buildContinuousWindows,
+  isSlotAvailableInWindows,
+  type TimeWindow
+} from '../utils/dateUtils';
 import type { LocationConfig } from '../types/config';
 import { useCalendarState } from './useCalendarState';
 
@@ -67,6 +73,18 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
       const dayStr = String(targetDay).padStart(2, '0');
       const slotMap: Record<string, { count: number; providerIds: string[]; operatoryIds: string[] }> = {};
       
+      const ghlToken = config.ghlToken;
+      const targetCalendarIds = config.providerCalendarMappings?.map((m) => m.ghlCalendarId).filter(Boolean) || [];
+      const baseUrl = 'https://services.leadconnectorhq.com';
+      const ghlCalendarWindows: Record<string, TimeWindow[]> = {};
+      const allGhlSlotIsos: string[] = [];
+
+      // Widen the GHL search window (+/- 24 hours around target date in UTC)
+      // so cross-timezone queries (e.g. IST user viewing a US clinic) are never cut off.
+      const targetDayUtcMs = Date.UTC(year, targetMonth, targetDay, 12, 0, 0);
+      const queryStartMs = targetDayUtcMs - 24 * 60 * 60 * 1000;
+      const queryEndMs = targetDayUtcMs + 24 * 60 * 60 * 1000;
+
       if (config.availabilityProvider === 'GHL') {
         // TODO: Implement GHL Slot Fetching
         // Loop through config.providerCalendarMappings and fetch from GHL API using ghlCalendarId
@@ -80,44 +98,99 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
           : config.providerCalendarMappings.map(m => m.pmsOperatorId);
         
         try {
-          const params = new URLSearchParams();
-          params.append('subdomain', config.subDomain || '');
-          params.append('start_date', `${year}-${monthStr}-${dayStr}`);
-          params.append('days', '1');
-          if (config.nexhealthLocationId) {
-            params.append('lids[]', config.nexhealthLocationId);
-          }
-          providerIds.forEach((id: string) => {
-            params.append('pids[]', id);
-          });
-          
-          const operatoryIds = config.providerCalendarMappings?.map(m => m.pmsOperatorId) || [];
-          operatoryIds.forEach((id: string) => {
-            if (id) {
-              params.append('operatory_ids[]', id);
-            }
-          });
+          const [nexhealthResponse] = await Promise.all([
+            (async () => {
+              const params = new URLSearchParams();
+              params.append('subdomain', config.subDomain || '');
+              params.append('start_date', `${year}-${monthStr}-${dayStr}`);
+              params.append('days', '1');
+              if (config.nexhealthLocationId) {
+                params.append('lids[]', config.nexhealthLocationId);
+              }
+              providerIds.forEach((id: string) => {
+                if (id) params.append('pids[]', id);
+              });
+              
+              const operatoryIds = config.providerCalendarMappings?.map(m => m.pmsOperatorId) || [];
+              operatoryIds.forEach((id: string) => {
+                if (id) params.append('operatory_ids[]', id);
+              });
 
-          params.append('slot_length', String(config.slotLength || 45));
+              params.append('slot_length', String(config.slot_length || config.slotLength || 45));
 
-          // NexHealth GET /available_slots
-          const response = await axios.get(`https://nexhealth.info/available_slots`, {
-            params,
-            headers: {
-              Authorization: authToken,
-              Accept: 'application/json',
-              'Nex-Api-Version': 'v3.0.0'
-            },
-            // @ts-ignore
-            locationContext: { locationId: config.ghlLocationId, provider: config.availabilityProvider }
-          });
+              return axios.get(`https://nexhealth.info/available_slots`, {
+                params,
+                headers: {
+                  Authorization: authToken,
+                  Accept: 'application/json',
+                  'Nex-Api-Version': 'v3.0.0'
+                },
+                // @ts-ignore
+                locationContext: { locationId: config.ghlLocationId, provider: config.availabilityProvider }
+              });
+            })(),
+            
+            (async () => {
+              if (!ghlToken || targetCalendarIds.length === 0) return;
+              
+              await Promise.all(
+                targetCalendarIds.map(async (calId) => {
+                  if (!calId) return;
+                  try {
+                    const response = await axios.get(`${baseUrl}/calendars/${calId}/free-slots`, {
+                      params: {
+                        startDate: queryStartMs,
+                        endDate: queryEndMs,
+                        timezone: 'UTC'
+                      },
+                      headers: {
+                        Authorization: `Bearer ${ghlToken}`,
+                        Version: '2021-07-28'
+                      },
+                      // @ts-ignore
+                      locationContext: { locationId: config.ghlLocationId, provider: config.availabilityProvider }
+                    });
 
-          const data = response.data?.data || response.data || [];
+                    const calendarSlotIsos: string[] = [];
+                    // Recursively extract all slot ISO strings from GHL response safely
+                    const extractSlots = (obj: any) => {
+                      if (!obj) return;
+                      if (Array.isArray(obj)) {
+                        obj.forEach((s) => {
+                          if (typeof s === 'string') {
+                            calendarSlotIsos.push(s);
+                            allGhlSlotIsos.push(s);
+                          } else if (typeof s === 'object') {
+                            extractSlots(s);
+                          }
+                        });
+                      } else if (typeof obj === 'object') {
+                        Object.values(obj).forEach((val) => extractSlots(val));
+                      }
+                    };
+                    extractSlots(response.data);
+
+                    ghlCalendarWindows[calId] = buildContinuousWindows(calendarSlotIsos);
+                  } catch (err) {
+                    console.warn(`Failed to fetch GHL slots for calendar ${calId}`, err);
+                    throw new Error('GHL_API_FAILURE');
+                  }
+                })
+              );
+            })()
+          ]);
+
+          const data = nexhealthResponse.data?.data || nexhealthResponse.data || [];
+          const aggregatedGhlWindows = buildContinuousWindows(allGhlSlotIsos);
+
+          console.log('[NexHealth Slots] Raw response locations count:', data?.length || 0);
+          console.log('[GHL Free Slots] Total slots returned by GHL:', allGhlSlotIsos.length);
           
           if (Array.isArray(data)) {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             data.forEach((locationData: any) => {
               if (locationData.slots && Array.isArray(locationData.slots)) {
+                console.log('[NexHealth Slots] Slots for location:', locationData.slots.length);
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 locationData.slots.forEach((slot: any) => {
                   const slotIso = slot.time;
@@ -125,13 +198,58 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
                   const providerId = slot.provider_id || slot.providerId || providerIds[0];
 
                   if (typeof slotIso === 'string') {
-                    if (!slotMap[slotIso]) {
-                      slotMap[slotIso] = { count: 0, providerIds: [], operatoryIds: [] };
+                    const nexTimeMs = new Date(slotIso).getTime();
+                    const hasGhlIntegration = Boolean(ghlToken && targetCalendarIds.length > 0);
+
+                    let isAvailableInGhl = true;
+                    if (hasGhlIntegration) {
+                      if (isNaN(nexTimeMs)) {
+                        isAvailableInGhl = false;
+                      } else {
+                        // Find candidate GHL calendars mapped to this operatory or provider
+                        const candidateCalIds: string[] = [];
+                        config.providerCalendarMappings?.forEach((m) => {
+                          if (
+                            (opId && String(m.pmsOperatorId) === String(opId)) ||
+                            (providerId && String(m.pmsOperatorId) === String(providerId))
+                          ) {
+                            if (m.ghlCalendarId && !candidateCalIds.includes(m.ghlCalendarId)) {
+                              candidateCalIds.push(m.ghlCalendarId);
+                            }
+                          }
+                        });
+
+                        const slotDurationMinutes = Number(
+                          slot.duration || slot.length || slot.slot_length || config.slot_length || config.slotLength || 45
+                        );
+
+                        // Determine available windows for candidate calendars
+                        const activeWindows: TimeWindow[] = candidateCalIds.length > 0
+                          ? candidateCalIds.flatMap((calId) => ghlCalendarWindows[calId] || [])
+                          : [];
+
+                        // Fallback to aggregated windows if candidate has no specific windows
+                        const windowsToCheck = activeWindows.length > 0 ? activeWindows : aggregatedGhlWindows;
+
+                        if (windowsToCheck.length > 0) {
+                          isAvailableInGhl = isSlotAvailableInWindows(nexTimeMs, slotDurationMinutes, windowsToCheck);
+                        } else {
+                          // GHL returned 0 free-slots globally (e.g. GHL working hours unconfigured)
+                          // Gracefully allow NexHealth slots so primary PMS scheduling is not blocked
+                          isAvailableInGhl = true;
+                        }
+                      }
                     }
-                    slotMap[slotIso].count++;
-                    slotMap[slotIso].providerIds.push(String(providerId));
-                    if (opId) {
-                      slotMap[slotIso].operatoryIds.push(String(opId));
+
+                    if (isAvailableInGhl) {
+                      if (!slotMap[slotIso]) {
+                        slotMap[slotIso] = { count: 0, providerIds: [], operatoryIds: [] };
+                      }
+                      slotMap[slotIso].count++;
+                      slotMap[slotIso].providerIds.push(String(providerId));
+                      if (opId) {
+                        slotMap[slotIso].operatoryIds.push(String(opId));
+                      }
                     }
                   }
                 });
@@ -139,6 +257,9 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
             });
           }
         } catch (err: unknown) {
+          if (err instanceof Error && err.message === 'GHL_API_FAILURE') {
+            throw err;
+          }
           console.warn(`Failed to fetch slots for providers`, err);
         }
       } // End NexHealth else block
@@ -161,6 +282,7 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
         .filter((s): s is Slot => s !== null)
         .sort((a, b) => new Date(a.iso).getTime() - new Date(b.iso).getTime());
         
+      console.log('[Slot Aggregation] Formatted valid slots count:', formattedSlots.length);
       setSlots(formattedSlots);
       
     } catch (error: unknown) {

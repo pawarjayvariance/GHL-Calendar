@@ -2,6 +2,7 @@ import { useState } from 'react';
 import axios from 'axios';
 import type { Slot, GHLContactResponse } from '../types';
 import type { LocationConfig } from '../types/config';
+import { buildContinuousWindows, isSlotAvailableInWindows } from '../utils/dateUtils';
 
 export function useNexHealthBooking(selectedSlot: Slot | null, config: LocationConfig, onSuccess: () => void) {
   const [submitting, setSubmitting] = useState(false);
@@ -114,7 +115,9 @@ export function useNexHealthBooking(selectedSlot: Slot | null, config: LocationC
       }
 
       const startUTCISO = startTimeUTC;
-      const endUTCISO = new Date(new Date(startUTCISO).getTime() + 30 * 60 * 1000).toISOString();
+      // @ts-ignore
+        const slotDurationMinutes = Number(activeSlot.duration || config?.slot_length || config?.slotLength || 45);
+      const endUTCISO = new Date(new Date(startUTCISO).getTime() + slotDurationMinutes * 60 * 1000).toISOString();
 
       // Determine all possible IDs (providers + operatories) to iterate over (waterfall)
       const possibleIds = [...(activeSlot.providerIds || []), ...(activeSlot.operatoryIds || [])];
@@ -168,7 +171,8 @@ export function useNexHealthBooking(selectedSlot: Slot | null, config: LocationC
             }
           );
 
-          let isAvailable = false;
+          let exactMatch = false;
+          const calendarSlotIsos: string[] = [];
           
           // GHL returns slots keyed by date, or sometimes in a nested object. Let's recursively search for the slot string to be extremely safe.
           const checkSlots = (obj: any) => {
@@ -176,10 +180,11 @@ export function useNexHealthBooking(selectedSlot: Slot | null, config: LocationC
              if (Array.isArray(obj)) {
                 obj.forEach(slot => {
                    if (typeof slot === 'string') {
+                      calendarSlotIsos.push(slot);
                       const slotTime = new Date(slot).getTime();
                       // Compare up to the minute (allow up to 60 seconds of variance for safety)
                       if (Math.abs(slotTime - targetTimestamp) < 60000) {
-                         isAvailable = true;
+                         exactMatch = true;
                       }
                    } else if (typeof slot === 'object') {
                       checkSlots(slot);
@@ -192,10 +197,20 @@ export function useNexHealthBooking(selectedSlot: Slot | null, config: LocationC
 
           checkSlots(freeSlotsRes.data);
 
-          // If the slot is found in GHL's free-slots list, book it normally.
-          // If NOT found (NexHealth/GHL slot mismatch — e.g. NexHealth has 9:15 but GHL doesn't list it),
-          // still attempt to book using ignoreFreeSlotValidation: true so GHL accepts the time.
-          // GHL's database-level conflict detection still applies, preventing true double bookings.
+          let fitsWindow = false;
+          if (!exactMatch) {
+            const windows = buildContinuousWindows(calendarSlotIsos);
+            if (isSlotAvailableInWindows(targetTimestamp, slotDurationMinutes, windows)) {
+              fitsWindow = true;
+            }
+          }
+
+          if (!exactMatch && !fitsWindow) {
+             // Genuine Ghost Slot (not exact, doesn't mathematically fit the free space)
+             console.warn(`[Slot Mismatch] Slot at ${startUTCISO} is blocked in GHL. Rejecting booking.`);
+             throw new Error("Unfortunately, this time slot was just booked by someone else. Please go back and choose a different time.");
+          }
+
           const bookingBody: Record<string, unknown> = {
             calendarId: targetGhlCalendarId,
             locationId: config?.ghlLocationId,
@@ -207,10 +222,10 @@ export function useNexHealthBooking(selectedSlot: Slot | null, config: LocationC
             toNotify: false,
           };
 
-          if (!isAvailable) {
-            // Slot not found in GHL free-slots list — likely a NexHealth/GHL sync mismatch.
-            // Use ignoreFreeSlotValidation so GHL accepts the booking regardless.
-            console.warn(`[Slot Mismatch] Slot not found in GHL free-slots for calendar ${targetGhlCalendarId}. Booking with ignoreFreeSlotValidation=true.`);
+          if (!exactMatch && fitsWindow) {
+            // Mathematically fits, but is off-grid (in-between slot).
+            // We MUST use ignoreFreeSlotValidation so GHL doesn't reject the off-grid start time.
+            console.log(`[Off-Grid Slot] Slot verified via continuous window math. Appending ignoreFreeSlotValidation=true.`);
             bookingBody.ignoreFreeSlotValidation = true;
           }
 
