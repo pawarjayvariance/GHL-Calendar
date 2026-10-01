@@ -107,6 +107,7 @@ export function BookingFlowLayout({ slotsHook, bookingHook }: BookingFlowLayoutP
             <SuccessView
               selectedSlot={slotsHook.selectedSlot}
               timezoneAbbr={getTimezoneAbbr(slotsHook.selectedTimezone)}
+              selectedTimezone={slotsHook.selectedTimezone}
               email={bookingHook.bookedEmail}
               resetBooking={() => {
                 bookingHook.resetBooking();
