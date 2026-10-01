@@ -37,8 +37,6 @@ export function useGhlBooking(selectedSlot: Slot | null, locationId: string, con
       e.preventDefault();
     }
     
-    console.log('[DEBUG] submitBooking called with:', { overrideData, overrideSlot, selectedSlot });
-
     const activeSlot = overrideSlot || selectedSlot;
     if (!activeSlot) {
       console.warn('[DEBUG] submitBooking aborted because activeSlot is null!');
@@ -47,8 +45,6 @@ export function useGhlBooking(selectedSlot: Slot | null, locationId: string, con
 
     setSubmitting(true);
     setErrorMsg('');
-    
-    console.log('[DEBUG] submitBooking proceeding to API calls...');
 
     const finalName = overrideData?.name || '';
     const finalEmail = overrideData?.email || '';

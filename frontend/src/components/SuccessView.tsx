@@ -4,6 +4,7 @@ import type { Slot } from '../types';
 interface SuccessViewProps {
   selectedSlot: Slot | null;
   timezoneAbbr: string;
+  selectedTimezone: string;
   email: string;
   resetBooking: () => void;
 }
@@ -11,6 +12,7 @@ interface SuccessViewProps {
 export const SuccessView: React.FC<SuccessViewProps> = ({
   selectedSlot,
   timezoneAbbr,
+  selectedTimezone,
   email,
   resetBooking
 }) => {
@@ -29,7 +31,7 @@ export const SuccessView: React.FC<SuccessViewProps> = ({
             <div className="flex justify-between items-center border-b border-gray-200 pb-3">
               <span className="text-gray-500 font-medium">Date:</span>
               <span className="font-bold text-gray-900">
-                {selectedSlot ? new Date(selectedSlot.iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) : ''}
+                {selectedSlot ? new Date(selectedSlot.iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: selectedTimezone }) : ''}
               </span>
             </div>
             <div className="flex justify-between items-center border-b border-gray-200 pb-3">

@@ -76,7 +76,7 @@ export const SlotList: React.FC<SlotListProps> = ({
       {selectedDate && !loading && slots.length > 0 && (
         <div className="flex-1 flex flex-col min-h-0 animate-fade-in">
           <div className="text-gray-900 mb-6 font-semibold px-2 text-[16px]">
-            {new Date(slots[0]?.iso || Date.now()).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+            {new Date(slots[0]?.iso || Date.now()).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: selectedTimezone })}
           </div>
           <div className="flex-1 overflow-y-auto scroller pr-3 space-y-3 pb-2 relative">
             {slots.map((slot) => {

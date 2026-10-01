@@ -36,6 +36,9 @@ function App() {
       localStorage.removeItem('pending_ghl_slot');
       localStorage.removeItem('pending_ghl_contact');
     }
+    
+    // @ts-ignore - Attach to window so you can easily type window.__VERSION__ in console
+    window.__VERSION__ = __APP_VERSION__;
   }, []);
   // ----------------------------------------------------------------
 

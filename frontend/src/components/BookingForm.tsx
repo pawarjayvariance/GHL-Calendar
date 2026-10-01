@@ -43,9 +43,6 @@ export const BookingForm: React.FC<BookingFormProps> = ({
     // Listen for cross-origin messages from the embedded GHL iframe.
     // This allows us to know when the form has fully loaded or when a user successfully submits it.
     const handleMessage = (e: MessageEvent) => {
-      // Log all messages to see what GHL is sending when the form submits
-      console.log('[IFRAME MESSAGE RECEIVED]', { origin: e.origin, data: e.data });
-      
       // SECURITY: Strictly validate the origin to prevent Cross-Site Scripting (XSS)
       const ALLOWED_ORIGINS = ['https://link.msgsndr.com', 'https://api.leadconnectorhq.com', 'https://backend.leadconnectorhq.com', 'https://www.leadconnectorhq.com'];
       if (!ALLOWED_ORIGINS.includes(e.origin)) {
@@ -66,8 +63,6 @@ export const BookingForm: React.FC<BookingFormProps> = ({
         const isGhlMessage = typeof msgData === 'object' && msgData !== null;
         
         if (isGhlMessage) {
-          console.log('[IFRAME MESSAGE] Parsed object data:', msgData);
-          
           const isSubmitEvent = 
             msgData.type === 'form-submission-successful' || 
             msgData.event === 'form_submit' || 
