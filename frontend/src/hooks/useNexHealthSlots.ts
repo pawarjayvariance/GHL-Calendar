@@ -77,13 +77,14 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
       const targetCalendarIds = config.providerCalendarMappings?.map((m) => m.ghlCalendarId).filter(Boolean) || [];
       const baseUrl = 'https://services.leadconnectorhq.com';
       const ghlCalendarWindows: Record<string, TimeWindow[]> = {};
+      const ghlCalendarTimestamps: Record<string, number[]> = {};
       const allGhlSlotIsos: string[] = [];
 
       // Widen the GHL search window (+/- 24 hours around target date in UTC)
       // so cross-timezone queries (e.g. IST user viewing a US clinic) are never cut off.
       const targetDayUtcMs = Date.UTC(year, targetMonth, targetDay, 12, 0, 0);
-      const queryStartMs = targetDayUtcMs - 24 * 60 * 60 * 1000;
-      const queryEndMs = targetDayUtcMs + 24 * 60 * 60 * 1000;
+      const queryStartMs = targetDayUtcMs - 48 * 60 * 60 * 1000;
+      const queryEndMs = targetDayUtcMs + 48 * 60 * 60 * 1000;
 
       if (config.availabilityProvider === 'GHL') {
         // TODO: Implement GHL Slot Fetching
@@ -102,8 +103,13 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
             (async () => {
               const params = new URLSearchParams();
               params.append('subdomain', config.subDomain || '');
-              params.append('start_date', `${year}-${monthStr}-${dayStr}`);
-              params.append('days', '1');
+              const prevDay = new Date(year, targetMonth, targetDay - 1);
+              const pYear = prevDay.getFullYear();
+              const pMonth = String(prevDay.getMonth() + 1).padStart(2, '0');
+              const pDay = String(prevDay.getDate()).padStart(2, '0');
+
+              params.append('start_date', `${pYear}-${pMonth}-${pDay}`);
+              params.append('days', '3');
               if (config.nexhealthLocationId) {
                 params.append('lids[]', config.nexhealthLocationId);
               }
@@ -169,7 +175,8 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
                       }
                     };
                     extractSlots(response.data);
-
+                    
+                    ghlCalendarTimestamps[calId] = calendarSlotIsos.map(iso => new Date(iso).getTime());
                     ghlCalendarWindows[calId] = buildContinuousWindows(calendarSlotIsos);
                   } catch (err) {
                     console.warn(`Failed to fetch GHL slots for calendar ${calId}`, err);
@@ -182,6 +189,7 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
 
           const data = nexhealthResponse.data?.data || nexhealthResponse.data || [];
           const aggregatedGhlWindows = buildContinuousWindows(allGhlSlotIsos);
+          const aggregatedGhlTimestamps = allGhlSlotIsos.map(iso => new Date(iso).getTime());
 
           console.log('[NexHealth Slots] Raw response locations count:', data?.length || 0);
           console.log('[GHL Free Slots] Total slots returned by GHL:', allGhlSlotIsos.length);
@@ -223,18 +231,15 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
                           slot.duration || slot.length || slot.slot_length || config.slot_length || config.slotLength || 45
                         );
 
-                        // Determine available windows for candidate calendars
-                        const activeWindows: TimeWindow[] = candidateCalIds.length > 0
-                          ? candidateCalIds.flatMap((calId) => ghlCalendarWindows[calId] || [])
-                          : [];
+                        const candidateTimestamps: number[] = candidateCalIds.length > 0
+                          ? candidateCalIds.flatMap((calId) => ghlCalendarTimestamps[calId] || [])
+                          : aggregatedGhlTimestamps;
 
-                        // Fallback to aggregated windows if candidate has no specific windows
-                        const windowsToCheck = activeWindows.length > 0 ? activeWindows : aggregatedGhlWindows;
-
-                        if (windowsToCheck.length > 0) {
-                          isAvailableInGhl = isSlotAvailableInWindows(nexTimeMs, slotDurationMinutes, windowsToCheck);
+                        // Strict requirement: NexHealth slot must exactly match a GHL free slot start time (within 1 min tolerance)
+                        if (candidateTimestamps.length > 0) {
+                          isAvailableInGhl = candidateTimestamps.some((t) => Math.abs(t - nexTimeMs) < 60000);
                         } else {
-                          // GHL returned 0 free-slots globally (e.g. GHL working hours unconfigured)
+                          // GHL returned 0 free-slots globally.
                           // Strict requirement: if GHL does not have slots, do not show NexHealth slots
                           isAvailableInGhl = false;
                         }
@@ -269,6 +274,24 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
       const formattedSlots = Object.entries(slotMap)
         .map(([iso, meta]): Slot | null => {
           if (new Date(iso) <= now) return null;
+          
+          // Strict Timezone Date filtering:
+          // Ensure the slot's actual date in the selected timezone matches the user's selected calendar date
+          const slotDateParts = new Intl.DateTimeFormat('en-US', {
+            year: 'numeric',
+            month: 'numeric',
+            day: 'numeric',
+            timeZone: timezone
+          }).formatToParts(new Date(iso));
+          
+          const sMonth = Number(slotDateParts.find(p => p.type === 'month')?.value);
+          const sDay = Number(slotDateParts.find(p => p.type === 'day')?.value);
+          const sYear = Number(slotDateParts.find(p => p.type === 'year')?.value);
+          
+          if (sYear !== year || sMonth !== targetMonth + 1 || sDay !== targetDay) {
+            return null; // Slot falls on a different day in the user's selected timezone
+          }
+
           return {
             iso,
             display: formatSlotTime(iso, timezone, is24HourFormat),
