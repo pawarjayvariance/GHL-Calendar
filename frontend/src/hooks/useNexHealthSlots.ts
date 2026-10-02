@@ -235,8 +235,8 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
                           isAvailableInGhl = isSlotAvailableInWindows(nexTimeMs, slotDurationMinutes, windowsToCheck);
                         } else {
                           // GHL returned 0 free-slots globally (e.g. GHL working hours unconfigured)
-                          // Gracefully allow NexHealth slots so primary PMS scheduling is not blocked
-                          isAvailableInGhl = true;
+                          // Strict requirement: if GHL does not have slots, do not show NexHealth slots
+                          isAvailableInGhl = false;
                         }
                       }
                     }
