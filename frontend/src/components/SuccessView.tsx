@@ -6,6 +6,7 @@ interface SuccessViewProps {
   timezoneAbbr: string;
   selectedTimezone: string;
   email: string;
+  duration?: number;
   resetBooking: () => void;
 }
 
@@ -14,6 +15,7 @@ export const SuccessView: React.FC<SuccessViewProps> = ({
   timezoneAbbr,
   selectedTimezone,
   email,
+  duration,
   resetBooking
 }) => {
   return (
@@ -40,7 +42,7 @@ export const SuccessView: React.FC<SuccessViewProps> = ({
             </div>
             <div className="flex justify-between items-center border-b border-gray-200 pb-3">
               <span className="text-gray-500 font-medium">Duration:</span>
-              <span className="font-bold text-gray-900">30 Minutes</span>
+              <span className="font-bold text-gray-900">{selectedSlot?.duration || duration} Minutes</span>
             </div>
             <div className="flex justify-between items-center border-b border-gray-200 pb-3">
               <span className="text-gray-500 font-medium">Timezone:</span>

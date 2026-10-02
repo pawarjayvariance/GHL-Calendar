@@ -71,7 +71,7 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
       const year = targetYear;
       const monthStr = String(targetMonth + 1).padStart(2, '0');
       const dayStr = String(targetDay).padStart(2, '0');
-      const slotMap: Record<string, { count: number; providerIds: string[]; operatoryIds: string[] }> = {};
+      const slotMap: Record<string, { count: number; duration?: number; providerIds: string[]; operatoryIds: string[] }> = {};
       
       const ghlToken = config.ghlToken;
       const targetCalendarIds = config.providerCalendarMappings?.map((m) => m.ghlCalendarId).filter(Boolean) || [];
@@ -247,8 +247,11 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
                     }
 
                     if (isAvailableInGhl) {
+                      const slotDurationMinutes = Number(
+                        slot.duration || slot.length || slot.slot_length || config.slot_length || config.slotLength || 45
+                      );
                       if (!slotMap[slotIso]) {
-                        slotMap[slotIso] = { count: 0, providerIds: [], operatoryIds: [] };
+                        slotMap[slotIso] = { count: 0, duration: slotDurationMinutes, providerIds: [], operatoryIds: [] };
                       }
                       slotMap[slotIso].count++;
                       slotMap[slotIso].providerIds.push(String(providerId));
@@ -297,6 +300,7 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
             display: formatSlotTime(iso, timezone, is24HourFormat),
             utcTime: formatUTCTime(iso),
             count: meta.count || 1,
+            duration: meta.duration,
             providerIds: meta.providerIds,
             operatoryIds: meta.operatoryIds,
             providerId: meta.providerIds[0]

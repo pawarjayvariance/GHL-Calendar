@@ -93,5 +93,5 @@ export function GHLBookingFlow({ locationId, config }: GHLBookingFlowProps) {
     }
   }, [locationId]);
 
-  return <BookingFlowLayout slotsHook={slotsHook} bookingHook={bookingHook} />;
+  return <BookingFlowLayout slotsHook={slotsHook} bookingHook={bookingHook} config={config} />;
 }

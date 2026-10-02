@@ -3,6 +3,7 @@ export interface Slot {
   display: string;
   utcTime: string;
   count: number;
+  duration?: number;
   providerIds?: string[];
   operatoryIds?: string[];
   providerId?: string; // Kept for backwards compatibility

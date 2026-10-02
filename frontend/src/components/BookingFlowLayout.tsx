@@ -39,9 +39,13 @@ interface BookingFlowLayoutProps {
     bookedEmail: string;
     mappedGhlCalendarId?: string;
   };
+  config?: any; // Added config to get slot duration
 }
 
-export function BookingFlowLayout({ slotsHook, bookingHook }: BookingFlowLayoutProps) {
+export function BookingFlowLayout({ slotsHook, bookingHook, config }: BookingFlowLayoutProps) {
+  const isNexHealth = config?.availabilityProvider !== 'GHL';
+  const duration = config?.slotLength || config?.slot_length || (isNexHealth ? 45 : 30);
+
   return (
     <div className="grid grid-cols-1 min-h-[500px]">
       <div className="p-5 sm:p-6 lg:p-8 bg-white relative">
@@ -109,6 +113,7 @@ export function BookingFlowLayout({ slotsHook, bookingHook }: BookingFlowLayoutP
               timezoneAbbr={getTimezoneAbbr(slotsHook.selectedTimezone)}
               selectedTimezone={slotsHook.selectedTimezone}
               email={bookingHook.bookedEmail}
+              duration={duration}
               resetBooking={() => {
                 bookingHook.resetBooking();
                 slotsHook.setSelectedSlot(null);
