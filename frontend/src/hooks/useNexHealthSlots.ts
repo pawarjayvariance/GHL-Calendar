@@ -5,7 +5,6 @@ import {
   formatSlotTime,
   formatUTCTime,
   buildContinuousWindows,
-  isSlotAvailableInWindows,
   type TimeWindow
 } from '../utils/dateUtils';
 import type { LocationConfig } from '../types/config';
@@ -69,8 +68,6 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
     try {
       const now = new Date();
       const year = targetYear;
-      const monthStr = String(targetMonth + 1).padStart(2, '0');
-      const dayStr = String(targetDay).padStart(2, '0');
       const slotMap: Record<string, { count: number; duration?: number; providerIds: string[]; operatoryIds: string[] }> = {};
       
       const ghlToken = config.ghlToken;
@@ -188,7 +185,6 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
           ]);
 
           const data = nexhealthResponse.data?.data || nexhealthResponse.data || [];
-          const aggregatedGhlWindows = buildContinuousWindows(allGhlSlotIsos);
           const aggregatedGhlTimestamps = allGhlSlotIsos.map(iso => new Date(iso).getTime());
 
           console.log('[NexHealth Slots] Raw response locations count:', data?.length || 0);
@@ -226,10 +222,6 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
                             }
                           }
                         });
-
-                        const slotDurationMinutes = Number(
-                          slot.duration || slot.length || slot.slot_length || config.slot_length || config.slotLength || 45
-                        );
 
                         const candidateTimestamps: number[] = candidateCalIds.length > 0
                           ? candidateCalIds.flatMap((calId) => ghlCalendarTimestamps[calId] || [])
