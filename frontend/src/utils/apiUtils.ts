@@ -53,6 +53,34 @@ export const fetchConfigWithRetry = async (locationId: string): Promise<Location
 };
 
 // --- GLOBAL AXIOS INTERCEPTORS ---
+
+// Latest tokens per location, saved whenever a refresh succeeds.
+// The hooks build requests from the config loaded on page load, which keeps the old token
+// after it expires. Without this, every request after expiry would fail with 401 and refresh again.
+const latestTokens: Record<string, { ghlToken?: string; nexhealthToken?: string }> = {};
+
+const getTargetProvider = (url?: string): 'GHL' | 'NexHealth' | null => {
+  if (url?.includes('leadconnectorhq.com')) return 'GHL';
+  if (url?.includes('nexhealth.info')) return 'NexHealth';
+  return null;
+};
+
+// Request Interceptor: replace the token with the latest refreshed one, if we have it
+axios.interceptors.request.use((requestConfig) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const locationId = (requestConfig as any).locationContext?.locationId;
+  const provider = getTargetProvider(requestConfig.url);
+  const tokens = locationId ? latestTokens[locationId] : undefined;
+
+  if (tokens && provider) {
+    const token = provider === 'GHL' ? tokens.ghlToken : tokens.nexhealthToken;
+    if (token) {
+      requestConfig.headers.Authorization = `Bearer ${token}`;
+    }
+  }
+  return requestConfig;
+});
+
 let isRefreshing = false;
 let failedQueue: Array<{ resolve: (value?: unknown) => void, reject: (reason?: unknown) => void }> = [];
 
@@ -94,12 +122,10 @@ axios.interceptors.response.use(
     if (error.response?.status === 401 && !originalRequest._retry && isTargetDomain && locationId) {
       if (isRefreshing) {
         // If already refreshing, put this request in a queue
+        // The request interceptor adds the latest token for this request's own domain (GHL or NexHealth)
         return new Promise(function(resolve, reject) {
           failedQueue.push({ resolve, reject });
-        }).then(token => {
-          originalRequest.headers.Authorization = 'Bearer ' + token;
-          return axios(originalRequest);
-        }).catch(err => Promise.reject(err));
+        }).then(() => axios(originalRequest)).catch(err => Promise.reject(err));
       }
 
       originalRequest._retry = true;
@@ -110,6 +136,13 @@ axios.interceptors.response.use(
         const freshConfig = await forceRefreshToken(locationId, availabilityProvider);
         
         if (freshConfig && (freshConfig.nexhealthToken || freshConfig.ghlToken)) {
+          // Save the new tokens so later requests use them instead of the expired one
+          const previousTokens = latestTokens[locationId] || {};
+          latestTokens[locationId] = {
+            ghlToken: freshConfig.ghlToken || previousTokens.ghlToken,
+            nexhealthToken: freshConfig.nexhealthToken || previousTokens.nexhealthToken
+          };
+
           const isGhlTarget = originalRequest?.url?.includes('leadconnectorhq.com');
           const targetToken = isGhlTarget ? freshConfig.ghlToken : freshConfig.nexhealthToken;
           
