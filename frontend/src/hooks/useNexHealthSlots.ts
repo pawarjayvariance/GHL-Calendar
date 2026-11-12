@@ -5,6 +5,7 @@ import {
   formatSlotTime,
   formatUTCTime,
   buildContinuousWindows,
+  isSlotAvailableInWindows,
   type TimeWindow
 } from '../utils/dateUtils';
 import type { LocationConfig } from '../types/config';
@@ -185,7 +186,6 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
           ]);
 
           const data = nexhealthResponse.data?.data || nexhealthResponse.data || [];
-          const aggregatedGhlTimestamps = allGhlSlotIsos.map(iso => new Date(iso).getTime());
 
           console.log('[NexHealth Slots] Raw response locations count:', data?.length || 0);
           console.log('[GHL Free Slots] Total slots returned by GHL:', allGhlSlotIsos.length);
@@ -204,6 +204,9 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
                   if (typeof slotIso === 'string') {
                     const nexTimeMs = new Date(slotIso).getTime();
                     const hasGhlIntegration = Boolean(ghlToken && targetCalendarIds.length > 0);
+                    const slotDurationMinutes = Number(
+                      slot.duration || slot.length || slot.slot_length || config.slot_length || config.slotLength || 45
+                    );
 
                     let isAvailableInGhl = true;
                     if (hasGhlIntegration) {
@@ -223,25 +226,28 @@ export function useNexHealthSlots(config: LocationConfig | null, _locationId: st
                           }
                         });
 
-                        const candidateTimestamps: number[] = candidateCalIds.length > 0
-                          ? candidateCalIds.flatMap((calId) => ghlCalendarTimestamps[calId] || [])
-                          : aggregatedGhlTimestamps;
+                        // No mapping for this slot: check every configured calendar.
+                        const calIdsToCheck = candidateCalIds.length > 0 ? candidateCalIds : targetCalendarIds;
 
-                        // Strict requirement: NexHealth slot must exactly match a GHL free slot start time (within 1 min tolerance)
-                        if (candidateTimestamps.length > 0) {
-                          isAvailableInGhl = candidateTimestamps.some((t) => Math.abs(t - nexTimeMs) < 60000);
-                        } else {
-                          // GHL returned 0 free-slots globally.
-                          // Strict requirement: if GHL does not have slots, do not show NexHealth slots
-                          isAvailableInGhl = false;
-                        }
+                        // GHL and NexHealth build their slot grids from different start points
+                        // (e.g. GHL 1:30/2:15 vs NexHealth 1:15/2:00), so start times often differ even when GHL is free.
+                        // Show the slot if GHL offers the same start time, or if the whole slot fits inside
+                        // one calendar's continuous free time. Calendars are checked one at a time so free time
+                        // from different calendars is never combined. If GHL returned no free slots, nothing matches.
+                        isAvailableInGhl = calIdsToCheck.some((calId) => {
+                          const exactMatch = (ghlCalendarTimestamps[calId] || []).some(
+                            (t) => Math.abs(t - nexTimeMs) < 60000
+                          );
+                          return exactMatch || isSlotAvailableInWindows(
+                            nexTimeMs,
+                            slotDurationMinutes,
+                            ghlCalendarWindows[calId] || []
+                          );
+                        });
                       }
                     }
 
                     if (isAvailableInGhl) {
-                      const slotDurationMinutes = Number(
-                        slot.duration || slot.length || slot.slot_length || config.slot_length || config.slotLength || 45
-                      );
                       if (!slotMap[slotIso]) {
                         slotMap[slotIso] = { count: 0, duration: slotDurationMinutes, providerIds: [], operatoryIds: [] };
                       }

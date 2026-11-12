@@ -138,31 +138,20 @@ export const buildContinuousWindows = (
 
 /**
  * Checks whether a given slot [slotStartMs, slotStartMs + durationMs]
- * is fully contained within at least one continuous free time window,
- * OR starts inside a continuous free window with sufficient remaining availability
- * (e.g. off-grid slot 10:20 within a 10:15-10:45 block).
+ * is fully contained within at least one continuous free time window
+ * (e.g. off-grid slot 1:15-2:00 within a 12:00-3:00 free block).
+ * A slot that runs past the end of a window would overlap busy time, so it is rejected.
  */
 export const isSlotAvailableInWindows = (
   slotStartMs: number,
   durationMinutes: number,
-  windows: TimeWindow[],
-  minRequiredMinutes: number = 15
+  windows: TimeWindow[]
 ): boolean => {
   if (!windows || windows.length === 0) return false;
   const toleranceMs = 60 * 1000; // 1-minute tolerance for boundary and clock variance
 
-  // Check 1: Does the full requested duration fit inside any continuous window?
   const slotEndMs = slotStartMs + durationMinutes * 60 * 1000;
-  const fullFit = windows.some(
-    (w) => (w.start - toleranceMs) <= slotStartMs && (slotEndMs - toleranceMs) <= w.end
-  );
-  if (fullFit) return true;
-
-  // Check 2: Does the slot start inside an available window and have at least
-  // minRequiredMinutes (e.g. 15 or 20 mins) of remaining availability before the window ends?
-  // This allows off-grid slots (e.g. 10:20 - 10:40) to be booked inside combined GHL slots (10:15 - 10:45).
-  const minRequiredMs = Math.min(durationMinutes, minRequiredMinutes) * 60 * 1000;
   return windows.some(
-    (w) => (w.start - toleranceMs) <= slotStartMs && (w.end - slotStartMs + toleranceMs) >= minRequiredMs
+    (w) => (w.start - toleranceMs) <= slotStartMs && (slotEndMs - toleranceMs) <= w.end
   );
 };
