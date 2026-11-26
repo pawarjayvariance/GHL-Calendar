@@ -3,6 +3,7 @@ import { useNexHealthBooking } from '../hooks/useNexHealthBooking';
 import { BookingFlowLayout } from '../components/BookingFlowLayout';
 import { useEffect } from 'react';
 import type { LocationConfig } from '../types/config';
+import { formatSlotTime } from '../utils/dateUtils';
 
 interface NexHealthBookingFlowProps {
   locationId: string;
@@ -60,11 +61,21 @@ export function NexHealthBookingFlow({ locationId, config }: NexHealthBookingFlo
         }
       }
 
+      // Restore the timezone the patient picked before the redirect reload.
+      // Without this the page falls back to the system/IP timezone and the success screen shows the wrong zone.
+      const storedTimezone = localStorage.getItem('pending_ghl_timezone');
+      const timezone = storedTimezone || slotsHook.selectedTimezone;
+      if (storedTimezone) slotsHook.setSelectedTimezone(storedTimezone);
+
       // Fallback: If localStorage was cleared by the browser boundary, read the date from the URL
       if (!slot && urlParams.has('appointment_date')) {
         const iso = urlParams.get('appointment_date')!;
-        const display = new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-        slot = { iso, display, providerIds: [], operatoryIds: [] };
+        slot = { iso, display: '', providerIds: [], operatoryIds: [] };
+      }
+
+      // Format the time in the restored timezone so the success screen matches what the patient picked.
+      if (slot) {
+        slot = { ...slot, display: formatSlotTime(slot.iso, timezone, slotsHook.is24HourFormat) };
       }
 
       if (!slot) {
@@ -79,6 +90,7 @@ export function NexHealthBookingFlow({ locationId, config }: NexHealthBookingFlo
         bookingHook.setView('form');
         bookingHook.setErrorMsg('We couldn\'t retrieve your details from the form. Please go back and try again.');
         localStorage.removeItem('pending_ghl_slot');
+        localStorage.removeItem('pending_ghl_timezone');
         localStorage.removeItem('pending_ghl_contact');
         return;
       }
@@ -90,6 +102,7 @@ export function NexHealthBookingFlow({ locationId, config }: NexHealthBookingFlo
         
       // Clean up localStorage after processing
       localStorage.removeItem('pending_ghl_slot');
+      localStorage.removeItem('pending_ghl_timezone');
       localStorage.removeItem('pending_ghl_contact');
     }
   }, [locationId]);

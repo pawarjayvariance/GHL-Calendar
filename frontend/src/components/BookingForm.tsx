@@ -184,7 +184,7 @@ export const BookingForm: React.FC<BookingFormProps> = ({
             data-layout-iframe-id={`inline-${formId}`}
             data-form-id={formId}
             title="Form 2"
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-top-navigation"
           />
         </div>
       )}

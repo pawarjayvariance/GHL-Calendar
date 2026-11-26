@@ -24,19 +24,23 @@ export function useGhlSlots(config: LocationConfig, locationId: string) {
   const [loading, setLoading] = useState(false);
   const [slotError, setSlotError] = useState('');
 
+  // Save the chosen slot and timezone so they can be restored after the GHL form redirect reloads the page.
+  // Never clear here: on the redirect reload selectedSlot starts as null, and clearing would wipe the slot
+  // before the flow reads it. App.tsx and the redirect handler clear these keys instead.
   useEffect(() => {
     if (selectedSlot) {
-      // Store pending slot so we can recover it after GHL iframe redirects back to this page
       localStorage.setItem('pending_ghl_slot', JSON.stringify(selectedSlot));
-    } else {
-      // CLEAR the slot when a booking is finished or reset so it doesn't interrupt future bookings
-      localStorage.removeItem('pending_ghl_slot');
+      localStorage.setItem('pending_ghl_timezone', selectedTimezone);
     }
-  }, [selectedSlot]);
+  }, [selectedSlot, selectedTimezone]);
 
   // Attempt to detect the user's timezone based on their IP address on initial load.
   // Falls back to system timezone if the request fails.
+  // Skipped when returning from the GHL form, so it can't overwrite the timezone the patient picked.
   useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('booking_completed') === 'true' || localStorage.getItem('ghl_redirect_pending') === 'true') return;
+
     let isMounted = true;
     const fetchIpTimezone = async () => {
       try {

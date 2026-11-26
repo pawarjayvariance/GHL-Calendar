@@ -34,6 +34,7 @@ function App() {
     // If we are NOT returning from the GHL form redirect AND no redirect flag is set...
     if (!urlParams.has('booking_completed') && !urlParams.has('email') && !isRedirectPending) {
       localStorage.removeItem('pending_ghl_slot');
+      localStorage.removeItem('pending_ghl_timezone');
       localStorage.removeItem('pending_ghl_contact');
     }
     
