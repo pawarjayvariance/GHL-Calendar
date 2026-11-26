@@ -19,16 +19,19 @@ export const formatUTCTime = (iso: string) => {
   return date.toISOString().substring(11, 19) + 'Z';
 };
 
-export const getTimezoneAbbr = (timezone: string) => {
+// Readable timezone label, e.g. "Central Standard Time (CST)" or "India Standard Time (GMT+5:30)".
+// Many zones have no short code in en-US (India shows "GMT+5:30"), so the long name is shown first.
+// Pass the appointment date so daylight saving matches the booked day (CST vs CDT), not today.
+export const getTimezoneLabel = (timezone: string, date: Date = new Date()) => {
   try {
-    const date = new Date();
-    const formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: timezone,
-      timeZoneName: 'short'
-    });
-    const parts = formatter.formatToParts(date);
-    const tzPart = parts.find(part => part.type === 'timeZoneName');
-    return tzPart ? tzPart.value : '';
+    const nameFor = (style: 'long' | 'short') =>
+      new Intl.DateTimeFormat('en-US', { timeZone: timezone, timeZoneName: style })
+        .formatToParts(date)
+        .find(part => part.type === 'timeZoneName')?.value || '';
+    const longName = nameFor('long');
+    const shortName = nameFor('short');
+    if (!longName || longName.startsWith('GMT')) return shortName ? `${timezone} (${shortName})` : timezone;
+    return shortName ? `${longName} (${shortName})` : longName;
   } catch (e) {
     return timezone;
   }

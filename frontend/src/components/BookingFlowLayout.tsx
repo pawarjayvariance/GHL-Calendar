@@ -2,7 +2,7 @@ import { CalendarGrid } from './CalendarGrid';
 import { SlotList } from './SlotList';
 import { BookingForm } from './BookingForm';
 import { SuccessView } from './SuccessView';
-import { getTimezoneAbbr } from '../utils/dateUtils';
+import { getTimezoneLabel } from '../utils/dateUtils';
 import type { Slot } from '../types';
 
 interface BookingFlowLayoutProps {
@@ -110,7 +110,10 @@ export function BookingFlowLayout({ slotsHook, bookingHook, config }: BookingFlo
           <div className="animate-slide-up">
             <SuccessView
               selectedSlot={slotsHook.selectedSlot}
-              timezoneAbbr={getTimezoneAbbr(slotsHook.selectedTimezone)}
+              timezoneAbbr={getTimezoneLabel(
+                slotsHook.selectedTimezone,
+                slotsHook.selectedSlot ? new Date(slotsHook.selectedSlot.iso) : undefined
+              )}
               selectedTimezone={slotsHook.selectedTimezone}
               email={bookingHook.bookedEmail}
               duration={duration}

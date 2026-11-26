@@ -2,6 +2,7 @@ import { useState } from 'react';
 import axios from 'axios';
 import type { Slot, GHLContactResponse } from '../types';
 import type { LocationConfig } from '../types/config';
+import { clearPendingBooking } from '../utils/pendingBooking';
 
 export function useGhlBooking(selectedSlot: Slot | null, locationId: string, config: LocationConfig, onSuccess: () => void) {
   const [submitting, setSubmitting] = useState(false);
@@ -205,6 +206,8 @@ export function useGhlBooking(selectedSlot: Slot | null, locationId: string, con
         throw new Error("Unfortunately, this time slot was just booked by someone else. Please go back and choose a different time.");
       }
 
+      // Booking is done: drop the saved slot/timezone/contact so the next booking starts clean.
+      clearPendingBooking();
       setView('success');
       onSuccess();
 

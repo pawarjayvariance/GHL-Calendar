@@ -1,12 +1,18 @@
 import { useState, useCallback } from 'react';
 import type { Slot } from '../types';
+import { PENDING_TIMEZONE_KEY, isReturningFromForm } from '../utils/pendingBooking';
 
 export function useCalendarState() {
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
   const [selectedDate, setSelectedDate] = useState<{ day: number, month: number, year: number } | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<Slot | null>(null);
-  const [selectedTimezone, setSelectedTimezone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone);
+  // Start with the timezone the patient picked before the GHL form redirect, if coming back from it.
+  // Otherwise use the system timezone (the slots hooks may then switch it to the IP-detected one).
+  const [selectedTimezone, setSelectedTimezone] = useState(() => {
+    const storedTimezone = isReturningFromForm() ? localStorage.getItem(PENDING_TIMEZONE_KEY) : null;
+    return storedTimezone || Intl.DateTimeFormat().resolvedOptions().timeZone;
+  });
   const [is24HourFormat, setIs24HourFormat] = useState(false);
 
   // Calculate empty padding days for the calendar grid based on the first day of the month.

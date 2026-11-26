@@ -1,4 +1,5 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
+import { PENDING_SLOT_KEY, PENDING_TIMEZONE_KEY, clearPendingBooking, isReturningFromForm } from '../utils/pendingBooking';
 import axios from 'axios';
 import type { Slot, GHLFreeSlotsResponse } from '../types';
 import type { LocationConfig } from '../types/config';
@@ -25,21 +26,27 @@ export function useGhlSlots(config: LocationConfig, locationId: string) {
   const [slotError, setSlotError] = useState('');
 
   // Save the chosen slot and timezone so they can be restored after the GHL form redirect reloads the page.
-  // Never clear here: on the redirect reload selectedSlot starts as null, and clearing would wipe the slot
-  // before the flow reads it. App.tsx and the redirect handler clear these keys instead.
+  // Clear them when the patient deselects the slot (Go Back / Book Another Appointment), but not on first
+  // mount: on the redirect reload selectedSlot starts as null, and clearing then would wipe the slot
+  // before the flow reads it.
+  const hadSlotRef = useRef(false);
   useEffect(() => {
     if (selectedSlot) {
-      localStorage.setItem('pending_ghl_slot', JSON.stringify(selectedSlot));
-      localStorage.setItem('pending_ghl_timezone', selectedTimezone);
+      hadSlotRef.current = true;
+      localStorage.setItem(PENDING_SLOT_KEY, JSON.stringify(selectedSlot));
+      localStorage.setItem(PENDING_TIMEZONE_KEY, selectedTimezone);
+    } else if (hadSlotRef.current) {
+      hadSlotRef.current = false;
+      clearPendingBooking();
     }
   }, [selectedSlot, selectedTimezone]);
 
   // Attempt to detect the user's timezone based on their IP address on initial load.
   // Falls back to system timezone if the request fails.
   // Skipped when returning from the GHL form, so it can't overwrite the timezone the patient picked.
+  const [returningFromForm] = useState(isReturningFromForm);
   useEffect(() => {
-    const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('booking_completed') === 'true' || localStorage.getItem('ghl_redirect_pending') === 'true') return;
+    if (returningFromForm) return;
 
     let isMounted = true;
     const fetchIpTimezone = async () => {
@@ -56,7 +63,7 @@ export function useGhlSlots(config: LocationConfig, locationId: string) {
     };
     fetchIpTimezone();
     return () => { isMounted = false; };
-  }, [setSelectedTimezone]);
+  }, [setSelectedTimezone, returningFromForm]);
 
   // Fetches available slots for a specific date across all configured calendars.
   const fetchSlots = useCallback(async (targetDay: number, targetMonth: number, targetYear: number, timezone: string) => {
