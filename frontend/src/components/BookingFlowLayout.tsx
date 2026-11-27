@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { CalendarGrid } from './CalendarGrid';
 import { SlotList } from './SlotList';
 import { BookingForm } from './BookingForm';
@@ -15,6 +16,9 @@ interface BookingFlowLayoutProps {
     daysInMonth: number[];
     changeMonth: (offset: number) => void;
     selectDate: (day: number) => void;
+    selectToday: () => void;
+    timezoneReady: boolean;
+    returningFromForm: boolean;
     isPastDate: (day: number) => boolean;
     isToday: (day: number) => boolean;
     selectedTimezone: string;
@@ -45,6 +49,26 @@ interface BookingFlowLayoutProps {
 export function BookingFlowLayout({ slotsHook, bookingHook, config }: BookingFlowLayoutProps) {
   const isNexHealth = config?.availabilityProvider !== 'GHL';
   const duration = config?.slotLength || config?.slot_length || (isNexHealth ? 45 : 30);
+
+  // Select today's date by default (on first load and after "Book Another Appointment"),
+  // so the patient sees today's slots straight away.
+  // - Waits until the timezone is final, so today's slots load in the right timezone.
+  // - On the return trip from the GHL form redirect, waits until the patient has left the calendar
+  //   once; selecting a date then would clear the slot that is being booked.
+  const hasLeftCalendarRef = useRef(false);
+  const { view } = bookingHook;
+  const { selectedDate, timezoneReady, returningFromForm, selectToday } = slotsHook;
+  useEffect(() => {
+    if (view !== 'calendar') {
+      hasLeftCalendarRef.current = true;
+      return;
+    }
+    if (selectedDate || !timezoneReady) return;
+    if (returningFromForm && !hasLeftCalendarRef.current) return;
+    selectToday();
+    // selectToday is a new function every render; re-running on it would refetch in a loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view, selectedDate, timezoneReady, returningFromForm]);
 
   return (
     <div className="grid grid-cols-1 min-h-[500px]">

@@ -61,7 +61,9 @@ export function useCalendarState() {
 
   return {
     currentMonth,
+    setCurrentMonth,
     currentYear,
+    setCurrentYear,
     selectedDate,
     setSelectedDate,
     selectedSlot,

@@ -45,13 +45,19 @@ export function useGhlSlots(config: LocationConfig, locationId: string) {
   // Falls back to system timezone if the request fails.
   // Skipped when returning from the GHL form, so it can't overwrite the timezone the patient picked.
   const [returningFromForm] = useState(isReturningFromForm);
+  // True once the timezone is final (IP check done, failed, timed out, or skipped), so today's
+  // slots can be loaded in the right timezone.
+  const [timezoneReady, setTimezoneReady] = useState(returningFromForm);
   useEffect(() => {
     if (returningFromForm) return;
 
     let isMounted = true;
+    const controller = new AbortController();
+    // Don't keep the patient waiting on a slow IP lookup.
+    const timeout = setTimeout(() => controller.abort(), 3000);
     const fetchIpTimezone = async () => {
       try {
-        const response = await fetch('https://ipapi.co/timezone/');
+        const response = await fetch('https://ipapi.co/timezone/', { signal: controller.signal });
         if (!response.ok) return;
         const tzText = await response.text();
         if (isMounted && tzText && tzText.includes('/')) {
@@ -59,10 +65,17 @@ export function useGhlSlots(config: LocationConfig, locationId: string) {
         }
       } catch (err) {
         console.warn('IP timezone detection failed, keeping system timezone', err);
+      } finally {
+        clearTimeout(timeout);
+        if (isMounted) setTimezoneReady(true);
       }
     };
     fetchIpTimezone();
-    return () => { isMounted = false; };
+    return () => {
+      isMounted = false;
+      clearTimeout(timeout);
+      controller.abort();
+    };
   }, [setSelectedTimezone, returningFromForm]);
 
   // Fetches available slots for a specific date across all configured calendars.
@@ -194,6 +207,19 @@ export function useGhlSlots(config: LocationConfig, locationId: string) {
     fetchSlots(day, currentMonth, currentYear, selectedTimezone);
   };
 
+  // Select today's date (switching the calendar to the current month) and load today's slots.
+  const selectToday = () => {
+    const today = new Date();
+    const day = today.getDate();
+    const month = today.getMonth();
+    const year = today.getFullYear();
+    calendarState.setCurrentMonth(month);
+    calendarState.setCurrentYear(year);
+    setSelectedDate({ day, month, year });
+    setSelectedSlot(null);
+    fetchSlots(day, month, year, selectedTimezone);
+  };
+
   const handleTimezoneChange = (tz: string) => {
     setSelectedTimezone(tz);
     if (selectedDate) {
@@ -206,7 +232,10 @@ export function useGhlSlots(config: LocationConfig, locationId: string) {
     slots,
     loading,
     selectDate,
+    selectToday,
     handleTimezoneChange,
-    slotError
+    slotError,
+    timezoneReady,
+    returningFromForm
   };
 }
