@@ -2,6 +2,92 @@ import { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { Slot } from '../types';
 
+interface SubmittedContact {
+  name: string;
+  email: string;
+  phone: string;
+}
+
+// First non-empty string value among the given field names.
+const pickField = (obj: Record<string, unknown>, keys: string[]) => {
+  for (const key of keys) {
+    const value = obj[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return '';
+};
+
+/**
+ * Reads the patient's name, email and phone from a message the GHL form sends after a successful submit.
+ * Returns null if the message is not a form submission, or has no email.
+ *
+ * GHL's own message (no custom script in the form needed):
+ *   ["set-sticky-contacts", "_ud", "<the submitted contact as JSON>", locationId, fingerprint]
+ * Older submit messages (e.g. from the custom script some forms still have) are still accepted.
+ */
+export const readGhlSubmittedContact = (data: unknown): SubmittedContact | null => {
+  let source: Record<string, unknown> | null = null;
+
+  if (Array.isArray(data)) {
+    if (data[0] !== 'set-sticky-contacts') return null;
+    // The contact is the item that parses to an object; "_ud", locationId etc. are skipped.
+    for (const item of data.slice(1)) {
+      try {
+        const parsed = typeof item === 'string' ? JSON.parse(item) : item;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          source = parsed as Record<string, unknown>;
+          break;
+        }
+      } catch {
+        // Not JSON, e.g. "_ud" or the location ID.
+      }
+    }
+    if (!source) {
+      console.warn('[GHL FORM] Submission message has no email. Payload keys: []');
+      return null;
+    }
+  } else if (data && typeof data === 'object') {
+    const msg = data as Record<string, unknown>;
+    const isSubmitEvent =
+      msg.type === 'form-submission-successful' ||
+      msg.event === 'form_submit' ||
+      msg.type === 'ghl-form-submission' ||
+      msg.message === 'go-high-level-form-submit' ||
+      msg.message === 'leadconnector-form-submit' ||
+      (typeof msg.message === 'string' && msg.message.includes('form-submit')) ||
+      (typeof msg.type === 'string' && msg.type.includes('form'));
+    if (!isSubmitEvent) return null;
+    source = (msg.formData || msg.data || msg) as Record<string, unknown>;
+  } else {
+    return null;
+  }
+
+  const firstName = pickField(source, ['first_name', 'firstName', 'contact.first_name']);
+  const lastName = pickField(source, ['last_name', 'lastName', 'contact.last_name']);
+  const contact: SubmittedContact = {
+    email: pickField(source, ['email', 'email_address', 'contact.email']),
+    phone: pickField(source, ['phone', 'phone_number', 'contact.phone']),
+    name:
+      pickField(source, ['full_name', 'fullName', 'name', 'contact.name']) ||
+      [firstName, lastName].filter(Boolean).join(' ') ||
+      'Guest'
+  };
+
+  if (!contact.email && Array.isArray(source.formElements)) {
+    const emailField = (source.formElements as Array<Record<string, unknown>>).find(
+      (f) => f.name === 'email' || f.type === 'email'
+    );
+    if (typeof emailField?.value === 'string') contact.email = emailField.value;
+  }
+
+  if (!contact.email) {
+    // Field names only, never values, so the log contains no patient data.
+    console.warn('[GHL FORM] Submission message has no email. Payload keys:', Object.keys(source));
+    return null;
+  }
+  return contact;
+};
+
 interface BookingFormProps {
   selectedSlot: Slot | null;
   formId: string;
@@ -24,6 +110,9 @@ export const BookingForm: React.FC<BookingFormProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const [iframeLoaded, setIframeLoaded] = useState(false);
   const submitBookingRef = useRef(submitBooking);
+  // GHL may send its submit message more than once: start the booking only once per form submit.
+  // Resets on its own because this component remounts every time the form is shown again.
+  const bookingStartedRef = useRef(false);
 
   useEffect(() => {
     submitBookingRef.current = submitBooking;
@@ -41,7 +130,8 @@ export const BookingForm: React.FC<BookingFormProps> = ({
     }
 
     // Listen for cross-origin messages from the embedded GHL iframe.
-    // This allows us to know when the form has fully loaded or when a user successfully submits it.
+    // This tells us when the form has loaded, and when it was submitted: after a successful submit GHL sends
+    // ["set-sticky-contacts", ...] with the contact, and we book from that, inside this iframe, with no redirect.
     const handleMessage = (e: MessageEvent) => {
       // SECURITY: Strictly validate the origin to prevent Cross-Site Scripting (XSS)
       const ALLOWED_ORIGINS = ['https://link.msgsndr.com', 'https://api.leadconnectorhq.com', 'https://backend.leadconnectorhq.com', 'https://www.leadconnectorhq.com'];
@@ -60,47 +150,24 @@ export const BookingForm: React.FC<BookingFormProps> = ({
            try { msgData = JSON.parse(msgData); } catch {}
         }
         
-        const isGhlMessage = typeof msgData === 'object' && msgData !== null;
-        
-        if (isGhlMessage) {
-          const isSubmitEvent = 
-            msgData.type === 'form-submission-successful' || 
-            msgData.event === 'form_submit' || 
-            msgData.type === 'ghl-form-submission' ||
-            msgData.message === 'go-high-level-form-submit' ||
-            msgData.message === 'leadconnector-form-submit' ||
-            (typeof msgData.message === 'string' && msgData.message.includes('form-submit')) ||
-            (typeof msgData.type === 'string' && msgData.type.includes('form')); // broader net
-
-          if (isSubmitEvent) {
-
-            
-            // Extract the user details from the form payload payload to use in the custom booking flow.
-            const formData = msgData.formData || msgData.data || msgData || {};
-            
-            let email = formData.email || formData.email_address || formData['contact.email'] || '';
-            let phone = formData.phone || formData.phone_number || formData['contact.phone'] || '';
-            let name = formData.name || formData.first_name || formData.fullName || formData['contact.name'] || formData['contact.first_name'] || 'Guest';
-
-            if (!email && Array.isArray(formData.formElements)) {
-               // eslint-disable-next-line @typescript-eslint/no-explicit-any
-               const emailField = formData.formElements.find((f: any) => f.name === 'email' || f.type === 'email');
-               if (emailField) email = emailField.value;
-            }
-
-            // PRODUCTION FIX: Store everything in localStorage (NOT sessionStorage!)
-            // We are handling it locally via API, so we DO NOT want a redirect fallback to trigger
-            localStorage.setItem('pending_ghl_contact', JSON.stringify({ name, email, phone }));
-            // REMOVED: localStorage.setItem('ghl_redirect_pending', 'true');
-
-            // Also attempt immediate booking
-            submitBookingRef.current(undefined, { name, email, phone });
-          }
-        } else if (typeof msgData === 'string' && msgData.toLowerCase().includes('form')) {
-            // Only set pending if it's the generic fallback string message
-            localStorage.setItem('ghl_redirect_pending', 'true');
-            submitBookingRef.current(undefined, { name: 'Guest', email: '', phone: '' });
+        // Debug: log which message GHL sent (message name only, never the contact data).
+        if (Array.isArray(msgData)) {
+          console.log('[GHL FORM MESSAGE]', msgData[0]);
+        } else if (typeof msgData === 'object' && msgData !== null) {
+          console.log('[GHL FORM MESSAGE]', msgData.type || msgData.event || msgData.message || 'object');
         }
+
+        const contact = readGhlSubmittedContact(msgData);
+        if (!contact) return;
+
+        // GHL may send the message more than once: book only once per form submit.
+        if (bookingStartedRef.current) return;
+        bookingStartedRef.current = true;
+
+        // No ghl_redirect_pending flag any more: with no redirect, a leftover flag would make the next
+        // page load think it was returning from a redirect and show an error.
+        localStorage.setItem('pending_ghl_contact', JSON.stringify(contact));
+        submitBookingRef.current(undefined, contact);
 
       } catch (err) {
         console.error('Error parsing iframe message:', err);
@@ -184,7 +251,10 @@ export const BookingForm: React.FC<BookingFormProps> = ({
             data-layout-iframe-id={`inline-${formId}`}
             data-form-id={formId}
             title="Form 2"
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-top-navigation"
+            // No allow-top-navigation: this blocks GHL's "Redirect to URL" from replacing the client's whole page.
+            // The browser logs "Unsafe attempt to initiate navigation" when GHL tries; that is expected.
+            // The booking starts from GHL's set-sticky-contacts message instead (see handleMessage).
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
           />
         </div>
       )}

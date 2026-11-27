@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Iframe Test Page</title>
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #f3f4f6; color: #1f2937; }
+    header { background: #1f2937; color: #fff; padding: 16px; }
+    header h1 { margin: 0; font-size: 18px; }
+    header p { margin: 4px 0 0; font-size: 13px; color: #d1d5db; }
+    main { max-width: 900px; margin: 0 auto; padding: 16px; }
+    .box { background: #fff; border-radius: 12px; padding: 12px; box-shadow: 0 4px 20px rgba(0, 0, 0, .06); }
+    iframe { display: block; width: 100%; height: 900px; border: 0; }
+  </style>
+</head>
+<body>
+  <!--
+    Test page for the "whole booking flow stays inside the iframe" fix.
+    Run `npm run dev` and open http://localhost:5173/nandan.html (not the file directly from the folder).
+    The calendar is loaded in a plain iframe, like on a client's website.
+    The address bar must keep showing nandan.html for the whole booking, including the confirmation.
+  -->
+  <header>
+    <h1>Client website (test page)</h1>
+    <p>This header must stay visible after the booking is confirmed.</p>
+  </header>
+  <main>
+    <div class="box">
+      <iframe
+        src="/Y8PXr3XYBtKk6czJfxZO"
+        title="Booking calendar">
+      </iframe>
+    </div>
+  </main>
+</body>
+</html>

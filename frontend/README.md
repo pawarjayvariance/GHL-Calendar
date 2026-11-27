@@ -51,30 +51,24 @@ When the `availabilityProvider` is set to `NexHealth`:
 - It iterates over the target NexHealth doctors and fetches their slots.
 - **Critical Logic:** As it parses the slots, it securely extracts *both* the `provider_id` and the `operatory_id` directly from the raw NexHealth JSON and stores them in React state for later use.
 
-### 4. The Booking Flow & "Redirect Hack" (`useNexHealthBooking.ts`)
-Because the patient detail form is an embedded GoHighLevel iframe, browser cross-origin security rules block us from intercepting the "Submit" button. We bypass this securely:
+### 4. The Booking Flow (`BookingForm.tsx` + `useNexHealthBooking.ts`)
+The patient detail form is a GoHighLevel form in an iframe. Browser security stops us from reading it directly, but the GHL form sends a message to our app after a successful submit. The whole flow, including the confirmation, stays inside our iframe:
 1. **Save State:** When a user clicks a time slot, we save the exact slot (with its extracted `operatory_id`) to `localStorage` (as `pending_ghl_slot`).
-2. **Form Submission:** The user fills out the GHL form in the iframe, which redirects back to our app upon success: `?booking_completed=true&name={{contact.name}}&email={{contact.email}}`
-3. **Contact Upsert:** `App.tsx` detects the redirect, cleans the URL, pulls the saved slot from `localStorage`, and triggers `submitBooking`. The code first hits the GHL `/contacts/upsert` API to sync the patient into the CRM.
+2. **Form Submission:** The user fills out the GHL form in the iframe. After a successful submit, GHL sends `["set-sticky-contacts", "_ud", "<the submitted contact as JSON>", locationId, fingerprint]` to our app. `BookingForm.tsx` (`readGhlSubmittedContact`) reads the name, email and phone from it and starts the booking once per submit.
+3. **Contact Upsert:** `submitBooking` first hits the GHL `/contacts/upsert` API to sync the patient into the CRM.
 4. **Calendar Mapping (Waterfall):** The frontend checks *both* the NexHealth Provider ID and Operatory ID against the `.NET` `providerCalendarMappings` array. Once it finds a matching GoHighLevel Calendar ID, it checks `/free-slots` to confirm availability.
 5. **Final Booking:** It officially books the appointment in GoHighLevel via `/calendars/events/appointments`.
+6. **Confirmation:** The success screen shows inside the iframe. The client's page URL never changes and no new tab opens.
+
+The old `?booking_completed=true` return-URL handling (in the booking flows) is still in the code as a fallback, but nothing triggers it any more.
 
 ---
 
-## ⚙️ GoHighLevel Form Configuration (Required!)
+## ⚙️ GoHighLevel Form Configuration
 
-For this app to actually work, the embedded GoHighLevel form **MUST** be configured to redirect back to this React app with the patient's data. 
+**No special "On Submit" setting is needed.** The booking starts from the message GHL sends after submit, not from a redirect, so the form's "On Submit" setting can stay as it is ("Message" is the cleanest choice).
 
-To set this up inside GoHighLevel:
-1. Open your GoHighLevel dashboard and navigate to **Sites > Forms > Builder**.
-2. Open the form you are using for the calendar.
-3. Click on the **Options** tab (or Settings gear).
-4. Under the **"On Submit"** action, change it from "Message" to **"Open URL"**.
-5. In the URL box, enter your frontend app's domain exactly like this:
-   ```text
-   https://your-react-app-domain.com/?booking_completed=true&name={{contact.name}}&email={{contact.email}}&phone={{contact.phone}}
-   ```
-   *(Replace with your actual live frontend domain, or `http://localhost:5173` if testing locally).*
+If the form's "On Submit" is set to **"Redirect to URL"/"Open URL"**, the browser blocks that redirect (our form iframe has no `allow-top-navigation`) and logs `Unsafe attempt to initiate navigation` in the console. This is expected and harmless.
 
 ---
 
@@ -92,8 +86,10 @@ To set this up inside GoHighLevel:
 
 If you are modifying this codebase, adhere to these strict rules to avoid breaking core functionality:
 
-1. **Do NOT touch the GHL Redirect URL format**
-   The booking engine relies on GHL redirecting back with very specific query parameters. Deleting `?booking_completed=true` or removing the `&email={{contact.email}}` merge tags will completely break the app.
+1. **Do NOT add `allow-top-navigation` to the GHL form iframe**
+   In `BookingForm.tsx` the form iframe's `sandbox` deliberately leaves out `allow-top-navigation`. Adding it lets GHL's redirect replace the client's whole page when our app is embedded in their site, and the booking would run twice (once from the message, once after the redirect).
+
+   **Testing the embedded flow:** run `npm run dev` and open `http://localhost:5173/nandan.html`. Book a slot and check that the address bar keeps showing `nandan.html` and the confirmation appears inside the iframe. The console shows `[GHL FORM MESSAGE] set-sticky-contacts` when GHL sends the submit message.
 
 2. **Don't mess with `localStorage` keys**
    We temporarily save the user's selected time slot into `localStorage` under the key `"pending_ghl_slot"`. Aggressively clearing localStorage mid-session will crash the booking process.
